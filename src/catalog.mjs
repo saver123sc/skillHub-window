@@ -58,7 +58,8 @@ export async function scanCatalog({home=os.homedir(),workspaces=[],extraRoots=[]
     try {for(const [name,definition]of Object.entries(readConnectorConfig(format,text))) {
       if(!plain(definition))fail('PARSE','连接器定义不是对象');
       let preview=null;try{preview=connectorTemplate(definition);}catch{}
-      items.push({id:idFor(host,file,name),kind:'connector',host,scope,source:'MCP',path:file,name,invocation:name,description:'MCP 连接器；迁移后需在目标机器重新配置和授权。',zh:'MCP 连接器（仅配置已发现，未启动或连接验证）',hash:sha256(Buffer.from(JSON.stringify(definition))),status:definition.enabled===false||definition.disabled===true?'disabled':'configured',license:'configuration',transferable:true,definition,connectorPreview:preview});
+      const disabled=definition.enabled===false||definition.disabled===true;
+      items.push({id:idFor(host,file,name),kind:'connector',host,scope,source:'MCP',path:file,name,invocation:name,description:'MCP 连接器；迁移后需在目标机器重新配置和授权。',zh:'MCP 连接器（仅配置已发现，未启动或连接验证）',hash:sha256(Buffer.from(JSON.stringify(definition))),status:disabled?'disabled':'configured',license:'configuration',transferable:!!preview&&!disabled,definition,connectorPreview:preview});
     }}catch(e){issue(file,e);}
   }
   async function scanHooks(file,host,scope,source,enabled=true,version='') {
@@ -93,7 +94,11 @@ export async function scanCatalog({home=os.homedir(),workspaces=[],extraRoots=[]
     if(await exists(path.join(p.installPath,'commands'))) { const files=await fs.readdir(path.join(p.installPath,'commands'));for(const name of files.filter(n=>n.endsWith('.md')))await addSkill(path.join(p.installPath,'commands',name),'claude','plugin',id,enabled,'command',p.version||''); }
     const manifest=await read(path.join(p.installPath,'.claude-plugin/plugin.json'))||{};
     const hookFiles=Array.isArray(manifest.hooks)?manifest.hooks:typeof manifest.hooks==='string'?[manifest.hooks]:['hooks/hooks.json'];
-    for(const hf of hookFiles)if(typeof hf==='string')await scanHooks(path.resolve(p.installPath,hf),'claude','plugin',id,enabled,p.version||'');
+    for(const hf of hookFiles)if(typeof hf==='string'){
+      const file=path.resolve(p.installPath,hf);
+      try {await assertInside(p.installPath,file);await scanHooks(file,'claude','plugin',id,enabled,p.version||'');}
+      catch(e){issue(file,e);}
+    }
     if(await exists(path.join(p.installPath,'.mcp.json')))await connectors(path.join(p.installPath,'.mcp.json'),'claude','plugin');
   }
   const cache=path.join(home,'.codex/plugins/cache');

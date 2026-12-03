@@ -9,12 +9,13 @@ export function aiPayload(query,candidates,webCandidates=[]) {
   return out;
 }
 export async function searchGithubPlugins(query,{signal=null,fetchImpl=fetch}={}) {
-  const kws=searchKeywords(query);
+  const kws=searchKeywords(safeText(query,12000));
   if(!kws.length)return {items:[],warning:''};
   const base=kws[0];
   const queries=[base+' claude skill archived:false in:name,description,topics',base+' agent skill archived:false in:name,description,topics',base+' mcp server archived:false in:name,description,topics'];
   const found=new Map();let lastWarn='';
   for(const q of queries) {
+    if(signal?.aborted)break;
     const url=`https://api.github.com/search/repositories?q=${encodeURIComponent(q)}&sort=stars&order=desc&per_page=15`;
     try {
       const controller=new AbortController();
@@ -37,8 +38,9 @@ export async function searchGithubPlugins(query,{signal=null,fetchImpl=fetch}={}
   const items=[...found.values()].sort((a,b)=>Number(hasLicense(b))-Number(hasLicense(a))||b.stars-a.stars).slice(0,8);
   return {items,warning:items.length?'':lastWarn};
 }
-function endpoint(config) {
-  const url=new URL(config.baseURL);
+export function endpoint(config) {
+  let url;
+  try {url=new URL(config.baseURL);} catch {fail('URL','请输入有效的 AI 接口地址');}
   if(url.username||url['pass'+'word']||url.search||url.hash)fail('URL','接口地址不允许账号或查询令牌');
   if(url.protocol!=='https:'&&!(url.protocol==='http:'&&['localhost','127.0.0.1','[::1]'].includes(url.hostname)))fail('URL','远程接口必须使用 HTTPS');
   if(!['openai','anthropic'].includes(config.protocol)||typeof config.model!=='string'||!config.model.trim())fail('CONFIG','请选择协议并填写模型名称');

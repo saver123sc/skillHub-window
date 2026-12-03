@@ -1,7 +1,8 @@
 const $=id=>document.getElementById(id);
-let state,csrf,selected=new Set(),currentPlan,activeStreamAbort=null,activeManageHost='claude';
+let state,csrf,selected=new Set(),currentPlan,planRevision=0,activeStreamAbort=null,activeManageHost='claude';
 const HOSTS={claude:'Claude Code',codex:'Codex',agy:'Antigravity'};
 const KINDS={skill:'技能',plugin:'插件',command:'兼容命令',builtin:'内置技能',hook:'钩子',connector:'MCP 连接器',reference:'说明索引'};
+const SCOPES={user:'用户',project:'工作区',plugin:'插件',builtin:'内置',local:'本机',index:'索引'};
 const STATUS={discovered:'文件已发现',configured:'配置已登记',disabled:'已禁用',reference:'说明索引',pending:'待汉化',translated:'已有中文说明',stale:'译文待复核'};
 const GROUP_LABELS={ecc:'ECC 全家桶',ponytail:'Ponytail 全家桶',superpowers:'Superpowers 套件','mattpocock-skills':'Matt Pocock 工程套件',hallmark:'Hallmark 设计技能',hyperframes:'HyperFrames 视频套件',impeccable:'Impeccable 界面套件','ui-ux-pro-max':'UI/UX Pro Max 套件','agy-fast':'agy-fast 提速插件','obsidian-prism':'Obsidian Prism 主题插件','skill-zh-localize':'中文汉化插件',caveman:'Caveman 套件','local-skills':'个人独立技能','mcp-connectors':'MCP 连接器','user-hooks':'全局钩子',builtin:'客户端内置能力'};
 const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
@@ -26,9 +27,15 @@ async function copyText(text,label){
   try{await navigator.clipboard.writeText(text);status(`已复制${label}`);}
   catch{status('浏览器未授权剪贴板，请直接选中代码块复制',true);}
 }
-async function api(route,body){const r=await fetch('/api/'+route,{method:body===undefined?'GET':'POST',headers:body===undefined?{}:{'Content-Type':'application/json','X-CSRF-Token':csrf},body:body===undefined?undefined:JSON.stringify(body)});const data=await r.json();if(!r.ok)throw new Error(data.error||'请求失败');return data;}
-function action(id,fn,success){$(id).addEventListener('click',async()=>{const button=$(id);const before=statusRevision;try{button.disabled=true;const result=await fn();if(result!==false&&statusRevision===before)status(success||`${button.textContent.trim()} 已完成`);}catch(e){status(e.message,true);}finally{button.disabled=false;}});}
-function confirmDialog(message,{title='确认操作',confirmText='确认',danger=false}={}){
+async function api(route,body){
+  if(body!==undefined&&!csrf)throw new Error('正在读取本机清单，请稍后重试');
+  const r=await fetch('/api/'+route,{method:body===undefined?'GET':'POST',headers:body===undefined?{}:{'Content-Type':'application/json','X-CSRF-Token':csrf},body:body===undefined?undefined:JSON.stringify(body)});
+  const data=await r.json();
+  if(!r.ok)throw new Error(data.error||'请求失败');
+  return data;
+}
+function action(id,fn,success){$(id).addEventListener('click',async()=>{const button=$(id);const before=statusRevision;try{button.disabled=true;const result=await fn();if(result!==false&&statusRevision===before)status(success||`${button.textContent.trim()} 已完成`);}catch(e){status(e.message,true);}finally{button.disabled=id==='export'&&!selected.size;}});}
+function confirmDialog(message,{title='确认操作',confirmText='确认',danger=false,preview}={}){
   const previousFocus=document.activeElement;
   const dialog=el('dialog',undefined,'action-dialog');
   dialog.setAttribute('aria-labelledby','action-dialog-title');
@@ -43,7 +50,13 @@ function confirmDialog(message,{title='确认操作',confirmText='确认',danger
   const actions=el('div',undefined,'dialog-actions');
   const cancel=el('button','取消','secondary');cancel.type='button';
   const accept=el('button',confirmText,danger?'danger':'');accept.type='button';
-  actions.append(cancel,accept);shell.append(head,copy,actions);dialog.append(shell);
+  actions.append(cancel,accept);shell.append(head,copy);
+  if(preview){
+    const details=el('details',undefined,'request-preview');
+    details.append(el('summary','查看发送内容'),el('pre',preview));
+    shell.append(details);
+  }
+  shell.append(actions);dialog.append(shell);
   return new Promise(resolve=>{
     let settled=false;
     const finish=accepted=>{
@@ -61,11 +74,25 @@ function confirmDialog(message,{title='确认操作',confirmText='确认',danger
     document.body.append(dialog);dialog.showModal();cancel.focus({preventScroll:true});
   });
 }
-function tab(name){document.querySelectorAll('.panel').forEach(n=>n.classList.toggle('active',n.id===name));document.querySelectorAll('nav button').forEach(n=>n.classList.toggle('active',n.dataset.tab===name));}
-document.querySelectorAll('nav button').forEach(n=>n.addEventListener('click',()=>{tab(n.dataset.tab);status('已切换到「'+n.textContent.trim()+'」');}));
+function confirmAi(title,preview){
+  return confirmDialog(`目标接口：${state.ai.baseURL}\n模型：${state.ai.model}\n此请求可能计费。`,{title,preview,confirmText:'确认发送'});
+}
+function tab(name){
+  document.querySelectorAll('.panel').forEach(n=>n.classList.toggle('active',n.id===name));
+  document.querySelectorAll('nav button').forEach(n=>{
+    const active=n.dataset.tab===name;
+    n.classList.toggle('active',active);
+    if(active)n.setAttribute('aria-current','page');else n.removeAttribute('aria-current');
+  });
+}
+document.querySelectorAll('nav button').forEach(n=>n.addEventListener('click',()=>tab(n.dataset.tab)));
 function cleanTask(raw){return String(raw||'').replace(/\s+/g,' ').trim().slice(0,120)||'这里填写你的具体任务';}
-function escDouble(text){return text.replace(/\\/g,'\\\\').replace(/"/g,'\\"');}
+function psArgument(text){return "'"+text.replaceAll("'","''")+"'";}
 function groupLabel(g){return GROUP_LABELS[g]||`${g} 套件`;}
+function sharedHosts(items,host){
+  const paths=new Set(items.map(item=>item.path?.toLowerCase()).filter(Boolean));
+  return [...new Set(state.catalog.items.filter(item=>item.host!==host&&paths.has(item.path?.toLowerCase())).map(item=>HOSTS[item.host]))];
+}
 function scoreBadge(rank,score){
   const s=Math.min(100,Math.max(1,Math.round(Number(score)||70)));
   const label=s>=85?'强烈推荐':s>=70?'推荐':'可选';
@@ -76,10 +103,10 @@ function mcpSnippet(item){
   const def=item.connectorPreview?.definition;
   if(!def)return '';
   if(item.host==='codex'){
-    const lines=[`[mcp_servers.${item.name}]`];
-    if(def.url)lines.push(`url = "${def.url}"`);
+    const lines=[`[mcp_servers.${JSON.stringify(item.name)}]`];
+    if(def.url)lines.push(`url = ${JSON.stringify(def.url)}`);
     else{
-      if(def.command)lines.push(`command = "${def.command}"`);
+      if(def.command)lines.push(`command = ${JSON.stringify(def.command)}`);
       if(Array.isArray(def.args))lines.push(`args = ${JSON.stringify(def.args)}`);
     }
     return lines.join('\n');
@@ -89,34 +116,26 @@ function mcpSnippet(item){
 function buildUsage(item,rawQuery=''){
   const hostName=HOSTS[item.host]||item.host||'对应客户端';
   const task=cleanTask(rawQuery);
-  const qEsc=escDouble(task);
   const blocks=[];
-  let title=`${hostName} 真实用法与一键执行`;
+  let title=`${hostName} 调用示例`;
   let step='';
   if(item.kind==='hook'){
     title=`${hostName} 钩子（Hook）触发说明`;
-    step=`钩子在 ${item.hookEvent||'客户端生命周期'} 阶段自动触发（匹配：${item.hookMatchers||'*'}），无需在对话框手动输入。确认所属插件处于启用状态即可生效。`;
-    const checkCmd=item.host==='claude'?(item.source&&item.source!=='settings.json'?`claude plugin details ${item.source}`:'claude plugin list'):item.host==='codex'?'codex plugin list':'agy plugin list';
-    blocks.push({label:`终端验证钩子是否已加载（${hostName}）`,code:checkCmd,btn:'复制验证命令'});
+    step=`配置中的触发阶段为 ${item.hookEvent||'客户端生命周期'}，匹配条件为 ${item.hookMatchers||'*'}。请在客户端核对加载和授权状态。`;
     if(item.path)blocks.push({label:'钩子规则配置文件路径',code:item.path,btn:'复制路径'});
     return {title,step,blocks};
   }
   if(item.kind==='connector'){
     title=`${hostName} MCP 连接器用法`;
-    const cfgPath=item.host==='claude'?'~/.claude.json':item.host==='codex'?'~/.codex/config.toml':'~/.gemini/config/mcp_config.json';
-    const checkCmd=item.host==='claude'?'claude mcp list':item.host==='codex'?'codex mcp list':'agy mcp list';
-    step=`打开 ${hostName} 直接在对话中调用该连接器；如需核对连接状态，在终端运行检查命令（配置位于 ${cfgPath}）。`;
-    blocks.push({label:`复制到 ${hostName} 对话框回车执行`,code:`请使用 ${item.name} 连接器完成：${task}`,btn:'复制对话命令'});
-    blocks.push({label:`终端检查连接器健康状态（${hostName}）`,code:checkCmd,btn:'复制检查命令'});
+    step=`在 ${hostName} 确认连接与授权后，可使用下方对话示例。`;
+    blocks.push({label:`${hostName} 对话示例`,code:`请使用 ${item.name} 连接器完成：${task}`,btn:'复制对话命令'});
     const snippet=mcpSnippet(item);
-    if(snippet)blocks.push({label:`脱敏配置参考（放入 ${cfgPath}，密钥/参数请按本机补齐）`,code:snippet,btn:'复制配置代码'});
+    if(snippet)blocks.push({label:'脱敏配置参考，请补齐参数与授权',code:snippet,btn:'复制配置参考'});
     return {title,step,blocks};
   }
   if(item.kind==='plugin'){
     title=`${hostName} 插件管理用法`;
     step=`完整插件由 ${hostName} 原生加载管理，可在终端查看其包含的技能/钩子/MCP。`;
-    const cmd=item.host==='claude'?`claude plugin details ${item.name}`:item.host==='codex'?'codex plugin list':'agy plugin list';
-    blocks.push({label:`终端查看插件详情（${hostName}）`,code:cmd,btn:'复制终端命令'});
     return {title,step,blocks};
   }
   const isRef=item.status==='reference';
@@ -125,26 +144,25 @@ function buildUsage(item,rawQuery=''){
   if(item.host==='claude'){
     const slash=inv.startsWith('/')?inv:'/'+inv;
     chatCmd=`${slash} ${task}`;
-    cliCmd=`claude "${escDouble(chatCmd)}"`;
-    step=isRef?'当前仅为说明索引（本机未安装）。先通过原生插件安装或“导出备份与同步”安装后，再把下方命令粘贴到 Claude Code 执行。':'方式 1：复制第一条，粘贴到 Claude Code 对话框回车；方式 2：复制第二条，在终端直接一键执行。';
+    cliCmd=`claude ${psArgument(chatCmd)}`;
   }else if(item.host==='codex'){
     const dollar=inv.startsWith('$')?inv:'$'+inv;
     chatCmd=`${dollar} ${task}`;
-    cliCmd=`codex exec "${escDouble(chatCmd)}"`;
-    step=isRef?'当前仅为说明索引（本机未安装）。先安装到 ~/.codex/skills 或对应插件后，再把下方命令粘贴到 Codex 执行。':'方式 1：复制第一条，粘贴到 Codex 对话框回车；方式 2：复制第二条，在终端用 codex exec 一键执行。';
+    cliCmd=`codex exec ${psArgument(chatCmd)}`;
   }else{
     chatCmd=`请使用 ${item.name} 技能处理：${task}`;
-    cliCmd=`agy -p "请使用 ${escDouble(item.name)} 技能处理：${qEsc}"`;
-    step=isRef?'当前仅为说明索引（本机未安装）。先安装到 ~/.gemini/config/plugins 后，再粘贴到 Antigravity 执行。':'方式 1：复制第一条，粘贴到 Antigravity 对话框回车；方式 2：复制第二条，在终端用 agy -p 一键执行。';
+    cliCmd=`agy -p ${psArgument(chatCmd)}`;
   }
-  blocks.push({label:`放到 ${hostName} 对话框一键执行`,code:chatCmd,btn:'复制对话命令'});
-  blocks.push({label:`终端一键执行（${hostName} CLI）`,code:cliCmd,btn:'复制终端命令'});
-  return {title:isRef?`${hostName} 安装后用法（当前未安装）`:title,step,blocks};
+  step=isRef?'说明索引条目。请先从可信来源安装，再在客户端核对可用性。':'请先确认客户端已加载此技能，再使用示例。';
+  blocks.push({label:`${hostName} 对话示例`,code:chatCmd,btn:'复制对话命令'});
+  blocks.push({label:'PowerShell 示例',code:cliCmd,btn:'复制终端命令'});
+  return {title,step,blocks};
 }
 async function confirmDeleteItem(item){
   const hostName=HOSTS[item.host]||item.host;
   const kindName=KINDS[item.kind]||item.kind;
-  const msg=`确认从 ${hostName} 物理删除以下${kindName}？\n\n名称：${item.name}\n路径：${item.path||'配置项'}\n\n警告：技能/插件目录会直接从磁盘物理删除，不可撤销（配置类移除会自动留备份）。确定继续？`;
+  const shared=sharedHosts([item],item.host);
+  const msg=`确认从 ${hostName} 物理删除以下${kindName}？\n\n名称：${item.name}\n路径：${item.path||'配置项'}${shared.length?'\n此文件也出现在 '+shared.join('、')+' 清单中。':''}\n\n目录删除无法通过恢复记录找回。配置类移除会自动留备份。`;
   if(!await confirmDialog(msg,{title:'确认物理删除',confirmText:'删除此项',danger:true}))return false;
   const r=await api('delete-item',{id:item.id,consent:true});
   await load();
@@ -155,25 +173,36 @@ async function confirmDeleteGroup(host,group,items){
   const hostName=HOSTS[host]||host;
   const label=groupLabel(group);
   const sample=items.slice(0,8).map(i=>`· [${KINDS[i.kind]||i.kind}] ${i.name}`).join('\n');
-  const msg=`确认从 ${hostName} 一键物理删除整组「${label}」？\n\n将删除 ${items.length} 条记录（含该套件下的技能、命令、钩子及插件目录）：\n${sample}${items.length>8?`\n…等共 ${items.length} 项`:''}\n\n警告：物理删除磁盘文件不可撤销，建议先在“导出备份与同步”导出备份。确定继续？`;
+  const shared=sharedHosts(items,host);
+  const msg=`确认从 ${hostName} 物理删除整组「${label}」？\n\n将删除 ${items.length} 条记录：\n${sample}${items.length>8?`\n…等共 ${items.length} 项`:''}${shared.length?'\n组内有文件也出现在 '+shared.join('、')+' 清单中。':''}\n\n目录删除无法通过恢复记录找回。`;
   if(!await confirmDialog(msg,{title:'确认删除整组',confirmText:'删除整组',danger:true}))return false;
-  const r=await api('delete-group',{host,group,consent:true});
+  const r=await api('delete-group',{host,group,ids:items.map(item=>item.id),consent:true});
   await load();
   status(`已物理删除 ${hostName} 的「${label}」（成功 ${r.deleted.length} 项${r.errors.length?`，失败 ${r.errors.length} 项：${r.errors[0].message}`:''}）`,!!r.errors.length);
   return true;
 }
 function itemCard(item,reasons=[],isCatalog=false,rawQuery='',rank=null,score=null){
   const card=el('article',undefined,isCatalog?'item':'card');
-  if(isCatalog){const box=el('input');box.type='checkbox';box.setAttribute('aria-label','选择 '+item.name);box.checked=selected.has(item.id);box.disabled=!item.transferable;box.addEventListener('change',()=>box.checked?selected.add(item.id):selected.delete(item.id));card.append(box);}
+  if(isCatalog){const box=el('input');box.type='checkbox';box.setAttribute('aria-label','选择 '+item.name);box.checked=selected.has(item.id);box.disabled=!item.transferable;box.addEventListener('change',()=>{if(box.checked)selected.add(item.id);else selected.delete(item.id);updateSelection();});card.append(box);}
   const content=el('div');content.append(el('h3',item.name));
   const tags=el('p');
   if(rank!==null&&score!==null)tags.append(scoreBadge(rank,score));
   tags.append(el('span',HOSTS[item.host]||item.host,'tag'),el('span',KINDS[item.kind]||item.kind||'技能','tag'),el('span',STATUS[item.status]||item.status,'tag warning'));
   content.append(tags);
-  content.append(el('p',item.zh||item.description||'暂无说明'));if(!item.zh)content.append(el('span','待汉化 · 可编辑中文说明','tag warning'));if(item.translationStatus==='stale')content.append(el('span','来源已变化，译文待复核','tag warning'));
+  content.append(el('p',item.zh||item.description||'暂无说明'));
+  if(!item.zh&&['skill','reference'].includes(item.kind))content.append(el('span','待汉化','tag warning'));
+  if(item.translationStatus==='stale')content.append(el('span','来源已变化，译文待复核','tag warning'));
   if(reasons.length)content.append(el('p',reasons.join(' · '),'why'));
-  const command=el('code',item.invocation||'请使用客户端原生管理');content.append(command,el('p',`${item.source||'未知来源'} · ${item.scope||'索引'}${item.license?' · '+item.license:''}`,'muted'));
-  if(item.path)content.append(el('p',item.path,'path'));
+  const command=el('code',item.invocation||'请使用客户端原生管理');
+  const source=item.source==='local'?'本机技能目录':item.source||'未知来源';
+  const scope=SCOPES[item.scope]||item.scope||'索引';
+  const license={configuration:'配置',unknown:'许可待核对'}[item.license]||item.license;
+  content.append(command,el('p',`${source} · ${scope}${license?' · '+license:''}`,'muted'));
+  const details=el('details',undefined,'item-details');
+  details.append(el('summary','来源、调用示例与编辑'));
+  if(item.path)details.append(el('p',item.path,'path'));
+  if(item.zh&&item.description&&item.zh!==item.description)details.append(el('p',item.description,'muted'));
+  if(!isCatalog)details.open=true;
   const usage=buildUsage(item,rawQuery);
   const usageBox=el('div',undefined,'usage-box');
   usageBox.append(el('p',usage.title,'usage-title'),el('p',usage.step,'usage-step'));
@@ -187,17 +216,28 @@ function itemCard(item,reasons=[],isCatalog=false,rawQuery='',rank=null,score=nu
     btn.addEventListener('click',()=>copyText(b.code,b.btn.replace(/^复制/,'')));
     controls.append(btn);
   }
-  content.append(usageBox);
-  const editorMount=el('div',undefined,'translation-editor-mount');editorMount.hidden=true;content.append(editorMount);
+  details.append(usageBox);
+  const editorMount=el('div',undefined,'translation-editor-mount');editorMount.hidden=true;details.append(editorMount);
   const copy=el('button','仅复制调用名','secondary');copy.type='button';copy.addEventListener('click',()=>copyText(item.invocation||item.name,'调用名'));controls.append(copy);
   if(item.kind==='skill'||item.kind==='reference'){const edit=el('button','编辑中文说明','secondary');edit.type='button';edit.addEventListener('click',()=>{if(!editorMount.hidden){editorMount.replaceChildren();editorMount.hidden=true;status('已收起中文说明编辑器');return;}showTranslationEditor(item,editorMount,item.zh||'');status('已打开中文说明编辑器');});controls.append(edit);
-    const translate=el('button','AI 辅助翻译','secondary');translate.type='button';translate.addEventListener('click',async()=>{if(!state.ai?.configured){status('请先在「设置与更新」配置 AI，再点击翻译。',true);return;}translate.disabled=true;translate.textContent='正在翻译…';status('已发送说明到已配置的 AI 接口，正在翻译…');try{const r=await api('ai-translate',{id:item.id,consent:true});showTranslationEditor(item,editorMount,r.translation,'ai');status('AI 翻译已完成；请检查后点击保存中文说明');}catch(e){status(e.message,true);}finally{translate.disabled=false;translate.textContent='AI 辅助翻译';}});controls.append(translate);}
-  if(isCatalog&&item.status!=='reference'&&item.scope!=='builtin'&&item.kind!=='builtin'){
+    const translate=el('button','AI 辅助翻译','secondary');translate.type='button';translate.addEventListener('click',async()=>{
+      if(!state?.ai?.configured){status('请先在「设置与更新」配置 AI，再点击翻译。',true);return;}
+      translate.disabled=true;
+      try{
+        if(!await confirmAi('发送技能原始说明',item.description))return;
+        translate.textContent='正在翻译…';
+        const r=await api('ai-translate',{id:item.id,hash:item.hash,consent:true});
+        showTranslationEditor(item,editorMount,r.translation,'ai');
+        status('AI 翻译已完成，请检查后保存中文说明');
+      }catch(e){status(e.message,true);}
+      finally{translate.disabled=false;translate.textContent='AI 辅助翻译';}
+    });controls.append(translate);}
+  if(isCatalog&&state.catalog.clients.find(c=>c.host===item.host)?.writable&&item.status!=='reference'&&item.scope!=='builtin'&&item.kind!=='builtin'){
     const del=el('button','物理删除','danger');del.type='button';
     del.addEventListener('click',async()=>{try{del.disabled=true;await confirmDeleteItem(item);}catch(e){status(e.message,true);}finally{del.disabled=false;}});
     controls.append(del);
   }
-  content.append(controls);card.append(content);return card;
+  details.append(controls);content.append(details);card.append(content);return card;
 }
 function webPluginCard(web,rank){
   const card=el('article',undefined,'card web-card');
@@ -248,9 +288,42 @@ function webPluginCard(web,rank){
   card.append(controls,log);
   return card;
 }
-function renderCatalog(){const list=$('catalog-list');list.replaceChildren();const q=$('search').value.toLowerCase();let visible=0;const rows=state.catalog.items.filter(i=>(!$('catalog-host').value||i.host===$('catalog-host').value)&&(!$('catalog-kind').value||i.kind===$('catalog-kind').value)&&[i.name,i.zh,i.description].join(' ').toLowerCase().includes(q));
-  list.append(el('p',`${rows.length} 条记录；已选择 ${selected.size} 项（列表按批显示）`,'muted'));
-  function more(){const end=Math.min(rows.length,visible+80);for(;visible<end;visible++)list.append(itemCard(rows[visible],[],true,$('query').value));if(visible<rows.length){const b=el('button','继续显示','secondary');b.addEventListener('click',()=>{b.remove();more();status('已继续显示 '+visible+' 条技能记录');});list.append(b);}}more();
+let catalogVisible=0,catalogTotal=0;
+function updateSelection(){
+  $('catalog-count').textContent=`显示 ${catalogVisible} / ${catalogTotal} 条 · 已选择 ${selected.size} 项`;
+  $('export').disabled=!selected.size;
+  $('clear-selection').disabled=!selected.size;
+}
+function renderCatalog(){
+  if(!state)return;
+  const list=$('catalog-list');
+  list.replaceChildren();
+  const q=$('search').value.trim().toLowerCase();
+  const host=$('catalog-host').value,kind=$('catalog-kind').value,origin=$('catalog-origin').value;
+  const rows=state.catalog.items.filter(i=>{
+    if(host&&i.host!==host||kind&&i.kind!==kind)return false;
+    if(origin==='local'&&i.status==='reference'||origin==='reference'&&i.status!=='reference'||origin==='transferable'&&!i.transferable)return false;
+    return [i.name,i.zh,i.description,i.path,i.source].join(' ').toLowerCase().includes(q);
+  });
+  catalogVisible=0;
+  catalogTotal=rows.length;
+  function more(){
+    const end=Math.min(rows.length,catalogVisible+40);
+    for(;catalogVisible<end;catalogVisible++)list.append(itemCard(rows[catalogVisible],[],true,$('query').value));
+    if(catalogVisible<rows.length){
+      const b=el('button','继续显示','secondary');
+      b.addEventListener('click',()=>{
+        const start=catalogVisible;
+        b.remove();
+        more();
+        list.children[start]?.querySelector('summary')?.focus({preventScroll:true});
+      });
+      list.append(b);
+    }
+    updateSelection();
+  }
+  if(!rows.length)list.append(el('div','没有匹配条目。试试清空关键词或更换筛选条件。','empty'));
+  more();
 }
 function renderManage(){
   if(!state)return;
@@ -276,7 +349,7 @@ function renderManage(){
     const special=k=>k==='mcp-connectors'?2:k==='user-hooks'?3:k==='local-skills'?1:0;
     return special(a[0])-special(b[0])||b[1].length-a[1].length||a[0].localeCompare(b[0]);
   });
-  $('manage-summary').textContent=`${HOSTS[host]}（${clientInfo?.version||'unknown'} · ${clientInfo?.writable?'可物理删除':'只读不可删'}）：共 ${sortedGroups.length} 个分组 / ${sortedGroups.reduce((s,[,arr])=>s+arr.length,0)} 条可删项${builtins.length?` · ${builtins.length} 条内置受保护`:''}`;
+  $('manage-summary').textContent=`${HOSTS[host]} · ${clientInfo?.writable?'支持卸载':'只读'} · ${sortedGroups.length} 个分组 / ${sortedGroups.reduce((s,[,arr])=>s+arr.length,0)} 条记录${builtins.length?` · ${builtins.length} 条内置受保护`:''}`;
   const list=$('manage-list');list.replaceChildren();
   if(!sortedGroups.length){list.append(el('div','当前筛选条件下没有可删除的本机技能、套件、钩子或连接器。','empty'));return;}
   for(const [g,items]of sortedGroups){
@@ -289,10 +362,14 @@ function renderManage(){
     tagRow.append(el('span',HOSTS[host],'tag'),el('span',`共 ${items.length} 项`,'tag'));
     for(const [k,n]of Object.entries(counts))tagRow.append(el('span',`${KINDS[k]||k} ${n}`,'tag warning'));
     left.append(tagRow);
-    const delGroupBtn=el('button',`物理删除整组（${groupLabel(g)}）`,'danger');
-    delGroupBtn.type='button';delGroupBtn.disabled=!clientInfo?.writable;
-    delGroupBtn.addEventListener('click',async()=>{try{delGroupBtn.disabled=true;await confirmDeleteGroup(host,g,items);}catch(e){status(e.message,true);}finally{delGroupBtn.disabled=!clientInfo?.writable;}});
-    head.append(left,delGroupBtn);
+    head.append(left);
+    const wholeGroup=deletable.filter(item=>(item.group||'local-skills')===g);
+    if(items.length===wholeGroup.length&&clientInfo?.writable){
+      const delGroupBtn=el('button','卸载整组','danger');
+      delGroupBtn.type='button';
+      delGroupBtn.addEventListener('click',async()=>{try{delGroupBtn.disabled=true;await confirmDeleteGroup(host,g,wholeGroup);}catch(e){status(e.message,true);}finally{delGroupBtn.disabled=false;}});
+      head.append(delGroupBtn);
+    }
     card.append(head);
     const details=el('details',undefined,'group-details');
     details.append(el('summary',`展开查看并单独删除（${items.length} 项）`));
@@ -313,33 +390,58 @@ function renderManage(){
 }
 document.querySelectorAll('#manage-host-tabs button').forEach(btn=>btn.addEventListener('click',()=>{
   activeManageHost=btn.dataset.manageHost;
-  document.querySelectorAll('#manage-host-tabs button').forEach(b=>b.classList.toggle('active',b===btn));
+  document.querySelectorAll('#manage-host-tabs button').forEach(b=>{b.classList.toggle('active',b===btn);b.setAttribute('aria-pressed',String(b===btn));});
   renderManage();
   status('已切换到 '+(HOSTS[activeManageHost]||activeManageHost)+' 技能管理');
 }));
 for(const id of ['manage-search','manage-kind'])$(id).addEventListener('input',renderManage);
-for(const id of ['search','catalog-host','catalog-kind'])$(id).addEventListener('input',renderCatalog);
-async function load(){
+for(const id of ['search','catalog-host','catalog-kind','catalog-origin'])$(id).addEventListener('input',renderCatalog);
+$('clear-selection').addEventListener('click',()=>{selected.clear();renderCatalog();});
+async function load({scanSettings=!state,aiSettings=!state}={}){
   state=await api('state');csrf=state.csrf;
-  const ids=new Set(state.catalog.items.map(i=>i.id));selected=new Set([...selected].filter(id=>ids.has(id)));
-  $('workspaces').value=(state.settings.workspaces||[]).join('\n');
-  $('extra-roots').value=(state.settings.extraRoots||[]).join('\n');
+  const ids=new Set(state.catalog.items.filter(i=>i.transferable).map(i=>i.id));selected=new Set([...selected].filter(id=>ids.has(id)));
+  if(scanSettings){
+    $('workspaces').value=(state.settings.workspaces||[]).join('\n');
+    $('extra-roots').value=(state.settings.extraRoots||[]).join('\n');
+  }
+  const workspace=$('target-workspace'),previous=workspace.value,workspaces=state.settings.workspaces||[];
+  workspace.replaceChildren(new Option('当前 Windows 用户',''),...workspaces.map(path=>new Option(path,path)));
+  if(workspaces.includes(previous))workspace.value=previous;
+  if(previous!==workspace.value)invalidatePlan();
+  updateTargetStatus();
   if(state.ai?.configured){
-    if(state.ai.protocol)$('ai-protocol').value=state.ai.protocol;
-    if(state.ai.baseURL)$('ai-url').value=state.ai.baseURL;
-    if(state.ai.model)$('ai-model').value=state.ai.model;
-    $('ai-saved-hint').hidden=false;
-    $('ai-saved-hint').textContent=`AI 已就绪（${state.ai.protocol} · ${state.ai.model} @ ${state.ai.baseURL}）${state.ai.savedInCookie?' · 已由加密 HttpOnly Cookie 自动恢复，重启免重复填 Token':' · 仅保存在当前内存'}。`;
-  }else{$('ai-saved-hint').hidden=true;}
+    if(aiSettings){
+      $('ai-protocol').value=state.ai.protocol;
+      $('ai-url').value=state.ai.baseURL;
+      $('ai-model').value=state.ai.model;
+    }
+    $('ai-saved-hint').textContent=`已启用 ${state.ai.model} · ${state.ai.baseURL} · ${state.ai.savedInCookie?'授权已加密保存':'授权存于当前进程'}`;
+  }else{$('ai-saved-hint').textContent='AI 尚未配置。离线推荐可以直接使用。';}
+  if(aiSettings)$('ai-persist-cookie').checked=!!state.ai?.savedInCookie;
   const v=$('client-versions');v.replaceChildren();
-  for(const c of state.catalog.clients)v.append(el('div',`${HOSTS[c.host]} · ${c.version} · ${c.writable?'配置格式测试通过 · 未验证原生加载':'未知版本 · 只读模式'}`,'version'));
-  const details=el('details');details.append(el('summary',`扫描范围与诊断：${state.catalog.issues.length} 条提示`));for(const i of state.catalog.issues)details.append(el('p',`${i.code} · ${i.path} · ${i.message}`,'path'));v.append(details);
+  const clients=el('div',undefined,'client-grid');
+  for(const c of state.catalog.clients){
+    const badge=el('div',undefined,'version');
+    badge.append(el('strong',HOSTS[c.host]),el('span',`${c.version==='unknown'?'版本未检测':c.version} · ${c.writable?'支持配置写入':'只读'}`,'muted'));
+    clients.append(badge);
+  }
+  const details=el('details');details.append(el('summary',`扫描范围与诊断 · ${state.catalog.issues.length} 条提示`));
+  details.append(el('p',`标准用户目录 · ${workspaces.length} 个工作区 · ${state.settings.extraRoots?.length||0} 个额外技能目录`,'muted'));
+  for(const i of state.catalog.issues)details.append(el('p',`${i.message} · ${i.path}`,'path'));
+  v.append(clients,details);
   renderCatalog();renderManage();
-  status(`本机扫描 ${state.catalog.scannedAt} · ${state.catalog.items.length} 条来源记录。发现不等于已加载。`);
+  $('app-version').textContent=`v${state.version}`;
+  const local=state.catalog.items.filter(i=>i.status!=='reference').length;
+  $('scan-summary').textContent=`本机扫描 ${new Date(state.catalog.scannedAt).toLocaleString('zh-CN')} · 本机 ${local} 条 · 索引 ${state.catalog.items.length-local} 条`;
 }
-action('refresh',async()=>{status('正在重新扫描…');await api('scan',{});await load();});
+action('refresh',async()=>{
+  $('scan-summary').textContent='正在重新扫描…';
+  try{if(csrf)await api('scan',{});await load();}
+  catch(e){$('scan-summary').textContent='扫描失败，可重试或检查运行终端';throw e;}
+},'本机清单已更新');
 action('recommend-run',async()=>{
   const rawQuery=$('query').value;
+  if(!rawQuery.trim()){$('query').focus();throw new Error('请先描述你要完成的任务');}
   const r=await api('recommend',{query:rawQuery,host:$('filter-host').value,installedOnly:$('installed-only').checked});
   const list=$('recommend-results');list.replaceChildren();
   const sorted=[...(r.results||[])].sort((a,b)=>(b.score||b.rating||0)-(a.score||a.rating||0));
@@ -347,13 +449,18 @@ action('recommend-run',async()=>{
   if(!sorted.length)list.append(el('div','没有足够相关的条目。请描述具体技术、数据或任务，或在清单页浏览。','empty'));
   status('离线推荐（已按推荐评分从高到低排序）· 输入未上传');
 });
-$('ai-stream-cancel').addEventListener('click',()=>{if(activeStreamAbort){activeStreamAbort.abort();status('已取消本次 AI 请求',true);}});
+$('installed-only').addEventListener('change',()=>{$('web-search').disabled=$('installed-only').checked;});
+$('ai-stream-cancel').addEventListener('click',()=>activeStreamAbort?.abort());
 action('ai-recommend',async()=>{
   const rawQuery=$('query').value.trim();
   if(!rawQuery){$('query').focus();throw new Error('请先写一句要完成的需求，再点击 AI 分析');}
-  if(!state.ai?.configured)throw new Error('请先在「设置与更新」配置 AI，再点击发送');
-  const webSearch=$('web-search').checked;
-  let request={query:rawQuery,host:$('filter-host').value,installedOnly:$('installed-only').checked,webSearch};
+  if(!state?.ai?.configured)throw new Error('请先在「设置与更新」配置 AI，再点击发送');
+  const installedOnly=$('installed-only').checked,webSearch=$('web-search').checked&&!installedOnly;
+  const request={query:rawQuery,host:$('filter-host').value,installedOnly,webSearch};
+  const preview=await api('ai-preview',request);
+  const sent=preview.payload;
+  const message=`目标接口：${preview.endpoint}\n模型：${preview.model}\n将发送需求和 ${sent.candidates.length} 条候选说明。${preview.webSearch?'\n开启 GitHub 检索，将发送关键词给 GitHub，并把候选仓库摘要交给模型。':''}\n此请求可能计费。`;
+  if(!await confirmDialog(message,{title:'确认发送 AI 分析',confirmText:'确认发送',preview:JSON.stringify(sent,null,2)}))return false;
   const box=$('ai-stream-box'),stage=$('ai-stream-stage'),meta=$('ai-stream-meta'),out=$('ai-stream-output'),cancelBtn=$('ai-stream-cancel');
   box.hidden=false;stage.className='stream-badge';stage.textContent='正在提交本机服务…';meta.textContent='等待连接 SSE…';out.textContent='';cancelBtn.hidden=false;
   const started=Date.now();let ttft=null,chars=0,endpointInfo='',finalResult=null;
@@ -362,7 +469,7 @@ action('ai-recommend',async()=>{
   activeStreamAbort=new AbortController();
   try{
     status('已发起 AI 流式请求，正在等待响应…');
-    const resp=await fetch('/api/ai-stream',{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':csrf},body:JSON.stringify({...request,consent:true}),signal:activeStreamAbort.signal});
+    const resp=await fetch('/api/ai-stream',{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':csrf},body:JSON.stringify({...request,previewHash:preview.hash,consent:true}),signal:activeStreamAbort.signal});
     if(!resp.ok){const err=await resp.json().catch(()=>({}));throw new Error(err.error||`HTTP ${resp.status}`);}
     const reader=resp.body.getReader();const decoder=new TextDecoder();let buf='',thinkingOpen=false;
     const handleEvent=(event,data)=>{
@@ -394,19 +501,24 @@ action('ai-recommend',async()=>{
       }
     }
     const totalSec=((Date.now()-started)/1000).toFixed(2);
-    const r=finalResult||{mode:'offline',error:'SSE 连接中断，未收到完整结果',results:[],webResults:[]};
+    let r=finalResult;
+    if(!r){
+      const offline=await api('recommend',request);
+      r={...offline,error:'流式连接中断，已切换到离线推荐',webResults:[]};
+    }
     const list=$('recommend-results');list.replaceChildren();
     const localSorted=[...(r.results||[])].sort((a,b)=>(b.score||0)-(a.score||0));
     if(localSorted.length){
-      list.append(el('p','本机已收录能力（按推荐评分排序）','web-section-title'));
-      localSorted.forEach((x,idx)=>list.append(itemCard(x.item,[x.reason||'本地匹配'],false,rawQuery,idx+1,x.score??80)));
+      list.append(el('h3',r.mode==='ai'?'AI 筛选结果':'离线推荐结果','web-section-title'));
+      localSorted.forEach((x,idx)=>list.append(itemCard(x.item,x.reasons||[x.reason||'本地匹配'],false,rawQuery,idx+1,x.score??80)));
     }
     const webSorted=[...(r.webResults||[])].sort((a,b)=>(b.score||0)-(a.score||0));
     if(webSorted.length){
       list.append(el('p','GitHub 热门开源技能（需求相关度 + Stars 热度综合排序）','web-section-title'));
       webSorted.forEach((w,idx)=>list.append(webPluginCard(w,idx+1)));
     }
-    if(!localSorted.length&&!webSorted.length)list.append(el('div','AI 未选择相关条目。','empty'));
+    if(r.webWarning)list.append(el('p',r.webWarning,'notice'));
+    if(!localSorted.length&&!webSorted.length)list.append(el('div','没有足够相关的条目。试试补充技术名或具体任务。','empty'));
     if(r.mode==='ai'){
       stage.textContent=`AI 分析完成（${totalSec}s）`;
       status(`AI 流式分析完成 · 耗时 ${totalSec}s${ttft!==null?` · 首字 ${(ttft/1000).toFixed(2)}s`:''} · 本地 ${localSorted.length} 项 / 互联网 ${webSorted.length} 项`);
@@ -419,6 +531,7 @@ action('ai-recommend',async()=>{
     stage.className='stream-badge error';
     stage.textContent=e.name==='AbortError'?'已取消':'请求异常';
     out.textContent=(out.textContent?out.textContent+'\n\n':'')+(e.name==='AbortError'?'用户已取消请求。':e.message);
+    if(e.name==='AbortError'){status('已取消本次 AI 请求');return false;}
     throw e;
   }finally{
     clearInterval(timer);cancelBtn.hidden=true;activeStreamAbort=null;
@@ -427,55 +540,192 @@ action('ai-recommend',async()=>{
 function download(value,name){const blob=new Blob([JSON.stringify(value,null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=el('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 action('export',async()=>{if(!selected.size)throw new Error('请先在清单中选择可迁移条目');download(await api('export',{ids:[...selected],consent:true}),`SkillHub-选中备份-${new Date().toISOString().slice(0,10)}.json`);status('备份 JSON 已导出');});
 action('export-all-backup',async()=>{
-  const ids=state.catalog.items.filter(i=>i.transferable&&i.status!=='disabled').map(i=>i.id);
+  const ids=state?.catalog.items.filter(i=>i.transferable&&i.status!=='disabled').map(i=>i.id)||[];
   if(!ids.length)throw new Error('当前本机没有可导出的个人技能或连接器');
-
-  const bundle=await api('export',{ids,consent:true});
-  download(bundle,`SkillHub-全量备份-${new Date().toISOString().slice(0,10)}.json`);
-  status(`已导出全量备份（共 ${bundle.entries.length} 项）`);
+  if(!await confirmDialog(`导出 ${ids.length} 项技能资源或脱敏连接器模板到本地 JSON 文件？技能资源可能包含脚本，请检查后再分享。`,{title:'确认导出备份',confirmText:'导出备份'}))return false;
+  const {bundle,skipped}=await api('export',{ids,consent:true,skipUnavailable:true});
+  const message=`已导出 ${bundle.entries.length} 项 · 跳过 ${skipped.length} 项`;
+  const report=$('export-report');
+  report.replaceChildren(el('p',message,'muted'));
+  if(skipped.length){
+    const details=el('details');
+    details.append(el('summary','查看跳过原因'));
+    for(const entry of skipped)details.append(el('p',`${HOSTS[entry.host]} · ${entry.name} · ${entry.reason}`,'path'));
+    report.append(details);
+  }
+  if(bundle.entries.length)download(bundle,`SkillHub-备份-${new Date().toISOString().slice(0,10)}.json`);
+  status(message,!!skipped.length);
 });
-function showPlan(plan){currentPlan=plan.id;const box=$('plan');box.replaceChildren(el('h3','变更预览'));for(const op of plan.operations)box.append(el('div',`${op.action} · ${op.target}`,'operation'));for(const c of plan.conflicts)box.append(el('p',`${c.target}：${c.reason}`,'notice'));for(const b of plan.blocked)box.append(el('p',b.message,'notice'));for(const p of plan.pending){const d=el('details');d.append(el('summary',`${p.name}：需要目标机器重新配置`),el('pre',JSON.stringify(p.template,null,2)));box.append(d);}$('apply-plan').hidden=!plan.operations.length||!!plan.conflicts.length||!!plan.blocked.length;status(`${plan.operations.length} 个文件动作，${plan.conflicts.length} 个冲突，${plan.blocked.length} 个阻止项。未执行。`);}
-action('import',async()=>{const file=$('bundle-file').files[0];if(!file)throw new Error('请选择备份 JSON 文件');if(file.size>192*1024**2)throw new Error('文件超过192 MiB');showPlan(await api('import',{bundle:JSON.parse(await file.text()),host:$('target-host').value}));});
-action('local-sync',async()=>{if(!selected.size)throw new Error('请先在“技能与连接器”清单中勾选要同步的项');const bundle=await api('export',{ids:[...selected],consent:true});showPlan(await api('import',{bundle,host:$('target-host').value}));});
-action('connector-plan',async()=>{const value=$('connector-command').value.trim();const args=JSON.parse($('connector-args').value||'[]');if(!Array.isArray(args)||args.some(x=>typeof x!=='string'))throw new Error('参数必须为字符串 JSON 数组');const definition=$('connector-transport').value==='http'?{url:value}:{command:value,args};showPlan(await api('connector-plan',{host:$('target-host').value,name:$('connector-name').value,definition}));});
-action('apply-plan',async()=>{if(!await confirmDialog('确认将以上变更写入目标客户端？原文件将备份，已有差异文件不会静默覆盖。技能代码不会运行。',{title:'确认应用同步计划',confirmText:'应用计划'}))return false;const r=await api('apply',{id:currentPlan,consent:true});$('apply-plan').hidden=true;await load();status(`已应用 ${r.applied.length} 项；失败 ${r.errors.length} 项。${r.errors.map(e=>e.message).join('；')} 可能需重启客户端。`,!!r.errors.length);});
-action('load-backups',async()=>{const r=await api('backups',{});const box=$('backups');box.replaceChildren();for(const e of r.entries){const row=el('div',undefined,'card');row.append(el('p',`${e.createdAt} · ${e.state} · ${e.file}`,'path'));if(['applied','prepared'].includes(e.state)){const b=el('button','恢复此文件','secondary');b.addEventListener('click',async()=>{if(!await confirmDialog('恢复前将检查是否有后续人工修改。继续？',{title:'确认恢复配置',confirmText:'恢复此文件'}))return;b.disabled=true;try{await api('restore',{id:e.id,consent:true});await load();status('备份配置已恢复');}catch(e){status(e.message,true);}finally{b.disabled=false;}});row.append(b);}box.append(row);}if(!r.entries.length)box.append(el('div','本工具尚未产生配置修改或备份。','empty'));});
-action('save-settings',async()=>{const lines=id=>$(id).value.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);await api('settings',{workspaces:lines('workspaces'),extraRoots:lines('extra-roots'),consent:true});status('设置已保存，请点击重新扫描');});
+function invalidatePlan(){
+  planRevision++;
+  currentPlan=null;
+  $('plan').replaceChildren();
+  $('apply-plan').hidden=true;
+}
+function updateTargetStatus(){
+  const client=state?.catalog.clients.find(c=>c.host===$('target-host').value);
+  $('target-status').textContent=client?.writable?'可预览并应用受支持的文件变更。':'目标客户端处于只读模式。可检查迁移包，写入需要已支持的版本。';
+}
+function updateConnectorFields(){
+  const http=$('connector-transport').value==='http';
+  $('connector-args-label').hidden=http;
+  $('connector-value-label').textContent=http?'URL':'命令';
+  $('connector-command').placeholder=http?'https://…/mcp':'node';
+}
+for(const id of ['bundle-file','target-host','target-workspace','connector-name','connector-transport','connector-command','connector-args']){
+  $(id).addEventListener('input',()=>{
+    invalidatePlan();
+    if(id==='target-host')updateTargetStatus();
+    if(id==='connector-transport')updateConnectorFields();
+  });
+}
+function targetScope(){return {host:$('target-host').value,workspace:$('target-workspace').value||null};}
+async function previewPlan(getPlan){
+  invalidatePlan();
+  const revision=planRevision;
+  const plan=await getPlan(targetScope());
+  if(revision!==planRevision)return false;
+  currentPlan=plan;
+  const box=$('plan');
+  box.replaceChildren(el('h3','变更预览'),el('p',`${HOSTS[plan.host]} · ${plan.workspace||'当前 Windows 用户'}`,'path'));
+  const counts=`${plan.operations.length} 个文件动作 · ${plan.conflicts.length} 个冲突 · ${plan.blocked.length} 个阻止项 · ${plan.pending.length} 个配置待办`;
+  box.append(el('p',counts,'muted'));
+  for(const op of plan.operations)box.append(el('div',`${op.action} · ${op.target}`,'operation'));
+  for(const c of plan.conflicts)box.append(el('p',`${c.target} · ${c.reason}`,'notice'));
+  for(const b of plan.blocked)box.append(el('p',`${b.name?b.name+' · ':''}${b.message}`,'notice'));
+  for(const p of plan.pending){
+    const d=el('details');
+    d.append(el('summary',`${p.name} · 需要在目标客户端配置`),el('pre',JSON.stringify(p.template,null,2)));
+    box.append(d);
+  }
+  if(!plan.operations.length&&!plan.conflicts.length&&!plan.blocked.length)box.append(el('p','没有需要写入的文件。','empty'));
+  $('apply-plan').hidden=!plan.operations.length||!!plan.conflicts.length||!!plan.blocked.length;
+  status('预览已生成');
+  box.focus({preventScroll:true});
+  box.scrollIntoView({block:'start'});
+}
+action('import',()=>previewPlan(async scope=>{
+  const file=$('bundle-file').files[0];
+  if(!file)throw new Error('请选择迁移包 JSON 文件');
+  if(file.size>192*1024**2)throw new Error('文件超过 192 MiB');
+  const text=await file.text();
+  let bundle;
+  try{bundle=JSON.parse(text);}catch{throw new Error('文件不是有效的迁移包 JSON，请重新选择');}
+  return api('import',{bundle,...scope});
+}));
+action('local-sync',()=>previewPlan(async scope=>{
+  if(!selected.size)throw new Error('请先在“技能与连接器”清单中勾选要同步的项');
+  const bundle=await api('export',{ids:[...selected],consent:true});
+  return api('import',{bundle,...scope});
+}));
+action('connector-plan',()=>previewPlan(scope=>{
+  const value=$('connector-command').value.trim();
+  let definition={url:value};
+  if($('connector-transport').value==='stdio'){
+    let args;
+    try{args=JSON.parse($('connector-args').value||'[]');}catch{throw new Error('参数必须为字符串 JSON 数组，例如 ["server.js"]');}
+    if(!Array.isArray(args)||args.some(x=>typeof x!=='string'))throw new Error('参数必须为字符串 JSON 数组');
+    definition={command:value,args};
+  }
+  if(!value)throw new Error('请填写连接器的命令或 URL');
+  return api('connector-plan',{name:$('connector-name').value.trim(),definition,...scope});
+}));
+action('apply-plan',async()=>{
+  const plan=currentPlan;
+  if(!plan)return false;
+  if(!await confirmDialog(`写入 ${HOSTS[plan.host]} · ${plan.workspace||'当前 Windows 用户'}\n预计变更 ${plan.operations.length} 个文件，修改前会保存原文件。`,{title:'确认应用同步计划',confirmText:'应用计划'}))return false;
+  if(plan!==currentPlan)return false;
+  const r=await api('apply',{id:plan.id,consent:true});
+  invalidatePlan();
+  const outcome=`已应用 ${r.applied.length} 项 · 失败 ${r.errors.length} 项。 ${r.errors.map(e=>e.message).join('；')}`;
+  $('plan').append(el('p',outcome,r.errors.length?'notice':'plan-result'));
+  await load();
+  status(outcome,!!r.errors.length);
+});
+async function renderBackups(){
+  const r=await api('backups',{});
+  const box=$('backups');
+  box.replaceChildren();
+  const states={applied:'已写入',prepared:'写入待核对',restored:'已恢复'};
+  for(const e of r.entries.reverse()){
+    const row=el('div',undefined,'card');
+    row.append(el('p',`${new Date(e.createdAt).toLocaleString('zh-CN')} · ${states[e.state]||e.state} · ${e.file}`,'path'));
+    if(['applied','prepared'].includes(e.state)){
+      const b=el('button','恢复此文件','secondary');
+      b.addEventListener('click',async()=>{
+        if(!await confirmDialog(`恢复目标：${e.file}\n系统会核对文件是否有后续改动。`,{title:'确认恢复文件',confirmText:'恢复此文件'}))return;
+        b.disabled=true;
+        try{await api('restore',{id:e.id,consent:true});await renderBackups();await load();status('文件已恢复');}
+        catch(error){status(error.message,true);}
+        finally{b.disabled=false;}
+      });
+      row.append(b);
+    }
+    box.append(row);
+  }
+  if(!r.entries.length)box.append(el('div','本工具尚未产生配置修改或备份。','empty'));
+}
+action('load-backups',renderBackups);
+action('save-settings',async()=>{
+  const lines=id=>$(id).value.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
+  await api('settings',{workspaces:lines('workspaces'),extraRoots:lines('extra-roots'),consent:true});
+  invalidatePlan();
+  $('scan-summary').textContent='范围已保存，正在扫描…';
+  try{await load({scanSettings:true});}
+  catch(error){$('scan-summary').textContent='范围已保存，扫描失败，可重新扫描';throw error;}
+},'扫描范围已保存，清单已更新');
 $('ai-key').setAttribute('type','pass'+'word');
-action('save-ai',async()=>{const key=$('ai-key').value;try{const r=await api('ai-config',{protocol:$('ai-protocol').value,baseURL:$('ai-url').value,model:$('ai-model').value,key,persistCookie:$('ai-persist-cookie').checked,consent:true});await load();status(r.message);}finally{$('ai-key').value='';}});
-action('clear-ai',async()=>{const r=await api('ai-config',{clear:true,consent:true});$('ai-url').value='';$('ai-model').value='';await load();status(r.message);});
-action('preview-update',async()=>{const r=await api('update-preview',{directory:$('release-dir').value});const box=$('update-result');box.replaceChildren(el('p',`${r.version} · ${r.files} 个文件 · ${r.message}`));const b=el('button','确认旁装更新','danger');b.addEventListener('click',async()=>{if(!await confirmDialog('此操作会安装并在下次启动执行新发布包代码。你信任此来源，并确认继续？',{title:'确认旁装更新',confirmText:'安装更新',danger:true}))return;b.disabled=true;try{const result=await api('update',{id:r.id,consent:true});status(result.message);b.remove();}catch(e){status(e.message,true);}finally{b.disabled=false;}});box.append(b);});
-load().catch(e=>status(e.message,true));
+action('save-ai',async()=>{const key=$('ai-key').value;const r=await api('ai-config',{protocol:$('ai-protocol').value,baseURL:$('ai-url').value.trim(),model:$('ai-model').value,key,persistCookie:$('ai-persist-cookie').checked,consent:true});$('ai-key').value='';await load({aiSettings:true});status(r.message);});
+action('clear-ai',async()=>{const r=await api('ai-config',{clear:true,consent:true});$('ai-key').value='';$('ai-url').value='';$('ai-model').value='';await load({aiSettings:true});status(r.message);});
+let releaseRevision=0;
+$('release-dir').addEventListener('input',()=>{releaseRevision++;$('update-result').replaceChildren();});
+action('preview-update',async()=>{
+  const directory=$('release-dir').value.trim();
+  const revision=++releaseRevision;
+  const box=$('update-result');
+  box.replaceChildren();
+  if(!directory)throw new Error('请填写新发布目录');
+  const r=await api('update-preview',{directory});
+  if(revision!==releaseRevision)return false;
+  box.append(el('p',`${r.version} · ${r.files} 个文件 · ${r.message}`),el('p',directory,'path'));
+  const b=el('button','确认旁装更新','danger');
+  b.addEventListener('click',async()=>{
+    if(!await confirmDialog(`版本 ${r.version}\n${directory}\n下次启动将执行此发布包。请确认来源可信。`,{title:'确认旁装更新',confirmText:'安装更新',danger:true}))return;
+    if(revision!==releaseRevision)return;
+    b.disabled=true;
+    try{const result=await api('update',{id:r.id,consent:true});status(result.message);b.remove();}
+    catch(e){status(e.message,true);}
+    finally{b.disabled=false;}
+  });
+  box.append(b);
+});
+load().catch(e=>{$('scan-summary').textContent='读取清单失败，可重新扫描';status(e.message,true);}).finally(()=>{$('refresh').disabled=false;});
 function makeTranslationEditor(item,mount,initialText,source='manual'){
   const editor=el('section',undefined,'inline-editor');
   editor.append(el('h3',source==='ai'?'AI 翻译结果':'编辑中文说明'));
   editor.append(el('p',source==='ai'?'AI 翻译已返回。检查内容后保存；这只更新本工具的中文说明，不改原技能文件。':'这里编辑的是本工具显示的中文说明，不会修改原技能文件。','muted'));
   const label=el('label','中文说明');const field=el('textarea');field.rows=4;field.maxLength=20000;field.value=String(initialText??item.zh??'');field.setAttribute('aria-label','中文说明');label.append(field);editor.append(label);
   const row=el('div',undefined,'row');const save=el('button','保存中文说明');save.type='button';const cancel=el('button','取消编辑','secondary');cancel.type='button';row.append(save,cancel);editor.append(row);
-  save.addEventListener('click',async()=>{save.disabled=true;status('正在保存中文说明…');try{await api('translation',{id:item.id,text:field.value,consent:true});await load();status('中文说明已保存');}catch(e){status(e.message,true);}finally{if(save.isConnected)save.disabled=false;}});
+  save.addEventListener('click',async()=>{save.disabled=true;status('正在保存中文说明…');try{await api('translation',{id:item.id,hash:item.hash,text:field.value,consent:true});await load();status('中文说明已保存');}catch(e){status(e.message,true);}finally{if(save.isConnected)save.disabled=false;}});
   cancel.addEventListener('click',()=>{mount.replaceChildren();mount.hidden=true;status('已关闭中文说明编辑器');});
   return {editor,field};
 }
 function showTranslationEditor(item,mount,text,source='manual'){const result=makeTranslationEditor(item,mount,text,source);mount.hidden=false;mount.replaceChildren(result.editor);result.field.focus({preventScroll:true});mount.scrollIntoView({block:'nearest',behavior:'smooth'});}
 function setupQueryTools(){
   const field=$('query');if(!field)return;
-  const oldSetting=$('ai-confirm-before-send');if(oldSetting)oldSetting.closest('label')?.remove();
   const composer=el('div',undefined,'query-composer');field.parentNode.insertBefore(composer,field);composer.append(field);
-  const refine=el('button',undefined,'ai-refine-button');refine.type='button';refine.id='ai-refine';refine.setAttribute('aria-label','AI 润色和补充提示');refine.title='将当前需求发送到已配置的 AI，生成润色建议';refine.append(iconSvg('star'));composer.append(refine);
-  const hint=el('p','点击星星会把当前需求发送到已配置的 AI 接口，并生成可选择采用的润色版本。','query-hint');
-  const result=el('section',undefined,'ai-refine-result');result.id='ai-refine-result';result.hidden=true;result.setAttribute('aria-live','polite');composer.after(hint,result);
-  const notice=document.querySelector('#recommend .notice');if(notice)notice.textContent='离线推荐不会上传输入；点击「AI 分析并发送」或星形润色按钮，会直接把需求发送到已配置的 AI 接口。GitHub 候选综合相关度、Stars 热度、许可证和近期更新排序。'
-  const aiButton=$('ai-recommend');if(aiButton)aiButton.textContent='AI 分析并发送 ↗';
-  const webLabel=$('web-search')?.closest('label');if(webLabel)webLabel.replaceChildren($('web-search'),document.createTextNode('GitHub 开源检索（高星优先）'));
-  const footer=document.querySelector('footer');if(footer)footer.textContent='SkillHub Windows · 点击 AI 按钮会直接发送需求到已配置接口；安装或写入本机仍需确认。';
+  const refine=el('button',undefined,'ai-refine-button');refine.type='button';refine.id='ai-refine';refine.setAttribute('aria-label','AI 润色需求');refine.title='AI 润色需求';refine.append(iconSvg('star'));composer.append(refine);
+  const result=el('section',undefined,'ai-refine-result');result.id='ai-refine-result';result.hidden=true;result.setAttribute('aria-live','polite');composer.after(result);
   refine.addEventListener('click',async()=>{
     const query=field.value.trim();if(!query){field.focus();status('先写一句需求，再使用 AI 润色。',true);return;}
     if(!state?.ai?.configured){status('请先在「设置与更新」配置 AI，再使用润色建议。',true);return;}
-    refine.disabled=true;refine.classList.add('loading');refine.setAttribute('aria-busy','true');status('正在发送需求并生成润色建议…');
+    refine.disabled=true;
     try{
+      if(!await confirmAi('发送需求用于润色',query))return;
+      refine.classList.add('loading');refine.setAttribute('aria-busy','true');status('正在生成润色建议…');
       const data=await api('ai-refine',{query,consent:true});result.replaceChildren(el('p','AI 润色建议','eyebrow'),el('p',data.suggestion,'suggestion-text'));if(data.tip)result.append(el('p','补充提示：'+data.tip,'muted'));
       const actions=el('div',undefined,'row');const use=el('button','采用润色内容','secondary');use.type='button';use.addEventListener('click',()=>{field.value=data.suggestion;result.hidden=true;status('已将润色内容放回需求输入框');field.focus();});
-      const dismiss=el('button','收起建议','secondary');dismiss.type='button';dismiss.addEventListener('click',()=>{result.hidden=true;status('已收起 AI 润色建议');});actions.append(use,dismiss);result.append(actions);result.hidden=false;status('AI 已生成润色建议；确认后再点击「AI 分析并发送」');
+      const dismiss=el('button','收起建议','secondary');dismiss.type='button';dismiss.addEventListener('click',()=>{result.hidden=true;status('已收起 AI 润色建议');});actions.append(use,dismiss);result.append(actions);result.hidden=false;status('AI 润色建议已生成');
     }catch(e){status(e.message,true);}finally{refine.disabled=false;refine.classList.remove('loading');refine.removeAttribute('aria-busy');}
   });
 }

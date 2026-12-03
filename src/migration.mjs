@@ -13,25 +13,47 @@ import { randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 const exec=promisify(execFile);
 const REPO_RE=/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/u;
-export async function exportBundle(items, ids, consent=false) {
+export async function exportBundle(items, ids, consent=false, {skipUnavailable=false}={}) {
   requireConsent(consent);if(!Array.isArray(ids)||new Set(ids).size!==ids.length||ids.length>1000)fail('ITEM','选择数量或格式无效');
   const selected=items.filter(item=>ids.includes(item.id));if(selected.length!==ids.length)fail('ITEM','未找到全部条目');
-  const entries=[];
+  const entries=[],skipped=[];let total=0,count=0;
   for(const item of selected) {
-    if(item.kind==='connector') {entries.push({id:item.id,host:item.host,name:item.name,kind:'connector',template:connectorTemplate(item.definition),files:[],license:'configuration'});continue;}
-    if(!item.transferable||item.kind!=='skill'||item.status==='disabled')fail('BLOCKED','条目不可迁移；完整插件请使用原生安装');
-    safeName(item.name);const resources=await walkFiles(path.dirname(item.path));
-    if(resources.some(f=>sensitiveResource(f.relative)||containsSecret(f.bytes)))fail('SECRET','技能资源可能含凭证，不能自动导出');
-    const files=resources.map(f=>({relative:f.relative,bytes:f.bytes.toString('base64'),hash:sha256(f.bytes),size:f.bytes.length}));
-    if(item.licenseFile) {const bytes=await readBounded(item.licenseFile);if(!files.some(f=>/^licen[cs]e/i.test(f.relative)))files.push({relative:'LICENSE',bytes:bytes.toString('base64'),hash:sha256(bytes),size:bytes.length});}
-    entries.push({id:item.id,host:item.host,name:item.name,kind:'skill',license:item.license,files});
+    try {
+      const entry=await exportEntry(item);
+      if(skipUnavailable)validateBundle({schemaVersion:1,entries:[entry]});
+      const bytes=entry.files.reduce((sum,file)=>sum+file.size,0);
+      if(total+bytes>LIMITS.maxTotal||count+entry.files.length>LIMITS.maxFiles)fail('LIMIT','本次备份已达到资源上限，请单独导出此项');
+      total+=bytes;count+=entry.files.length;
+      entries.push(entry);
+    }catch(error){
+      if(!skipUnavailable)throw error;
+      const expected=['SECRET','LIMIT','LINK','PATH','NAME','COLLISION','BUNDLE','BLOCKED'];
+      skipped.push({id:item.id,name:item.name,host:item.host,reason:expected.includes(error.code)?error.message:'资源已变化或无法读取，请重新扫描后单独检查'});
+    }
   }
-  const bundle={schemaVersion:1,createdAt:new Date().toISOString(),entries};validateBundle(bundle);return bundle;
+  const bundle={schemaVersion:1,createdAt:new Date().toISOString(),entries};
+  if(skipUnavailable)return {bundle,skipped};
+  validateBundle(bundle);return bundle;
+}
+async function exportEntry(item){
+  if(!item.transferable||item.status==='disabled')fail('BLOCKED','该条目无法迁移，请核对许可、状态或连接器传输方式');
+  const identity={id:item.id,host:item.host,name:item.name,kind:item.kind};
+  safeName(item.name);
+  if(item.kind==='connector')return {...identity,template:connectorTemplate(item.definition),files:[],license:'configuration'};
+  if(item.kind!=='skill')fail('BLOCKED','该类型不支持资源导出');
+  const resources=await walkFiles(path.dirname(item.path));
+  if(resources.some(f=>sensitiveResource(f.relative)||containsSecret(f.bytes)))fail('SECRET','技能资源可能含凭证，不能自动导出');
+  const files=resources.map(f=>({relative:f.relative,bytes:f.bytes.toString('base64'),hash:sha256(f.bytes),size:f.bytes.length}));
+  if(item.licenseFile&&!files.some(f=>/^licen[cs]e/i.test(f.relative))) {
+    const bytes=await readBounded(item.licenseFile);
+    files.push({relative:'LICENSE',bytes:bytes.toString('base64'),hash:sha256(bytes),size:bytes.length});
+  }
+  return {...identity,license:item.license,files};
 }
 function safeName(name) {if(typeof name!=='string'||!/^[\p{L}\p{N}_.-]{1,96}$/u.test(name)||name.includes('/')||name.includes('\\'))fail('NAME','名称不合法');safeRelative(name);}
 export function validateBundle(bundle) {
   if(!plain(bundle)||bundle.schemaVersion!==1||!Array.isArray(bundle.entries)||bundle.entries.length>1000)fail('BUNDLE','迁移包格式不支持');
-  const paths=new Set(),ids=new Set();let total=0,count=0;
+  const ids=new Set();let total=0,count=0;
   for(const e of bundle.entries) {
     if(!plain(e)||typeof e.id!=='string'||ids.has(e.id)||!SUPPORTED[e.host])fail('BUNDLE','迁移身份重复或客户端无效');ids.add(e.id);safeName(e.name);
     if(e.kind==='connector') {
@@ -41,21 +63,24 @@ export function validateBundle(bundle) {
       continue;
     }
     if(e.kind!=='skill'||!['MIT','Apache-2.0','ISC','BSD-3-Clause'].includes(e.license)||!Array.isArray(e.files)||!e.files.some(f=>f.relative==='SKILL.md'))fail('BUNDLE','迁移条目或许可不可用');
+    const paths=new Set();
     for(const f of e.files) {
       if(!plain(f)||typeof f.bytes!=='string'||f.bytes.length>Math.ceil(LIMITS.maxFile/3)*4)fail('LIMIT','资源超限');
-      const relative=safeRelative(f.relative),key=e.name.normalize('NFC').toLowerCase()+'\0'+relative.normalize('NFC').toLowerCase();
+      const relative=safeRelative(f.relative),key=relative.normalize('NFC').toLowerCase();
       if(paths.has(key)||[...paths].some(p=>p.startsWith(key+'/')||key.startsWith(p+'/')))fail('COLLISION','迁移包存在文件与目录路径冲突');paths.add(key);count++;
       const bytes=Buffer.from(f.bytes,'base64');
       if(bytes.toString('base64')!==f.bytes||bytes.length!==f.size||bytes.length>LIMITS.maxFile||sha256(bytes)!==f.hash||containsSecret(bytes)||sensitiveResource(relative))fail('BUNDLE','资源校验或敏感信息检查失败');
       total+=bytes.length;
+      if(total>LIMITS.maxTotal||count>LIMITS.maxFiles)fail('LIMIT','迁移包资源过大');
     }
   }
-  if(total>LIMITS.maxTotal||count>LIMITS.maxFiles)fail('LIMIT','迁移包资源过大');return true;
+  return true;
 }
 export async function planMigration(bundle, host, {home,versions={},workspace=null}={}) {
   validateBundle(bundle);if(!SUPPORTED[host])fail('HOST','目标客户端不支持');
   const root=path.join(workspace||home,host==='claude'?'.claude/skills':host==='codex'||workspace?'.agents/skills':'.gemini/config/skills');
-  const plan={id:randomUUID(),host,operations:[],conflicts:[],blocked:[],pending:[],used:false};
+  const plan={id:randomUUID(),host,workspace,operations:[],conflicts:[],blocked:[],pending:[],used:false};
+  const sources=new Map();
   if(!SUPPORTED[host].includes(versions[host]))plan.blocked.push({message:'目标版本未验证，禁止写入',code:'UNKNOWN_VERSION'});
   for(const entry of bundle.entries) {
     if(entry.kind==='connector') {plan.pending.push({name:entry.name,template:entry.template,message:'请在目标机器重新填写或使用客户端原生授权'});continue;}
@@ -63,6 +88,16 @@ export async function planMigration(bundle, host, {home,versions={},workspace=nu
     const match=text.match(/^---\r?\n([\s\S]*?)\r?\n---/);const meta=match?yaml(match[1],{maxAliasCount:10}):null;
     if(!plain(meta)||meta.name!==entry.name)fail('BUNDLE','技能名称与资源不一致');
     if(entry.host!==host&&entry.files.some(f=>/(?:CLAUDE_(?:PLUGIN_ROOT|SKILL_DIR|PROJECT_DIR)|\$ARGUMENTS|Skill tool|functions\.Agent|allowed-tools|hooks\/)/u.test(Buffer.from(f.bytes,'base64').toString('utf8')))) {plan.blocked.push({name:entry.name,message:'包含宿主专用指令，需要人工适配'});continue;}
+    const nameKey=entry.name.normalize('NFC').toLowerCase();
+    const original=sources.get(nameKey);
+    if(original){
+      const files=new Map(original.files.map(f=>[f.relative,f.hash]));
+      if(entry.name!==original.name||files.size!==entry.files.length||entry.files.some(f=>files.get(f.relative)!==f.hash)){
+        plan.conflicts.push({target:path.join(root,entry.name),reason:'迁移包包含同名异内容技能，请在来源清单中选择一个版本后重新导出'});
+      }
+      continue;
+    }
+    sources.set(nameKey,entry);
     for(const f of entry.files) {
       const target=path.join(root,entry.name,...f.relative.split('/'));await assertInside(root,target);
       const before=await exists(target)?await readBounded(target):null;const bytes=Buffer.from(f.bytes,'base64');
@@ -91,7 +126,7 @@ export async function connectorPlan(host,name,definition,{home,versions={},works
   const root=workspace||home;const relative=workspace?host==='claude'?'.mcp.json':host==='codex'?'.codex/config.toml':'.gemini/settings.json':host==='claude'?'.claude.json':host==='codex'?'.codex/config.toml':'.gemini/config/mcp_config.json';
   const target=path.join(root,relative);await assertInside(root,target);const before=await exists(target)?await readBounded(target):null;
   const bytes=Buffer.from(appendConnector(host,before?.toString('utf8')||(host==='codex'?'':'{}'),name,definition));
-  return {id:randomUUID(),host,operations:[{target,root,bytes,expectedHash:before?sha256(before):null,hash:sha256(bytes)}],conflicts:[],blocked:[],pending:[],used:false};
+  return {id:randomUUID(),host,workspace,operations:[{target,root,bytes,expectedHash:before?sha256(before):null,hash:sha256(bytes)}],conflicts:[],blocked:[],pending:[],used:false};
 }
 async function findSkillDirs(root,depth=0,out=[]) {
   if(depth>4||out.length>=120)return out;
@@ -297,13 +332,14 @@ export async function deleteItem(item,{home,versions={},store,workspaces=[],extr
   }
   fail('UNSUPPORTED','暂不支持删除该类型条目');
 }
-export async function deleteGroup({host,group,items=[],home,versions={},store,workspaces=[],extraRoots=[],consent=false,useCli=true}={}) {
+export async function deleteGroup({host,group,items=[],expectedIds,home,versions={},store,workspaces=[],extraRoots=[],consent=false,useCli=true}={}) {
   requireConsent(consent);
   if(!SUPPORTED[host])fail('HOST','未知客户端');
   if(!SUPPORTED[host].includes(versions[host]))fail('VERSION',`${host} 当前版本未验证，禁止删除操作`);
   if(!group||group==='builtin')fail('BLOCKED','该分组不支持物理删除');
   const matching=items.filter(i=>i.host===host&&i.status!=='reference'&&i.scope!=='builtin'&&i.kind!=='builtin'&&groupOf(i)===group);
   if(!matching.length)fail('ITEM','该分组在当前编辑器下没有可删除的本机条目');
+  if(expectedIds!==undefined&&(!Array.isArray(expectedIds)||!isDeepStrictEqual([...expectedIds].sort(),matching.map(i=>i.id).sort())))fail('CHANGED','分组内容已变化，请刷新清单并重新确认');
   const deleted=[],errors=[];
   const plugins=matching.filter(i=>i.kind==='plugin');
   const removedPluginPaths=new Set();

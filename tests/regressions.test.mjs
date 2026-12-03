@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { containsSecret, sha256 } from '../src/security.mjs';
 import { appendConnector, connectorTemplate } from '../src/adapters.mjs';
-import { validateBundle, planMigration, applyPlan, connectorPlan, installGithubPlugin, deleteItem, deleteGroup } from '../src/migration.mjs';
+import { validateBundle, planMigration, applyPlan, connectorPlan, installGithubPlugin, deleteItem, deleteGroup, exportBundle } from '../src/migration.mjs';
 import { scanCatalog } from '../src/catalog.mjs';
 import { createApp } from '../src/server.mjs';
 import { stageRelease } from '../src/updater.mjs';
@@ -18,6 +18,25 @@ async function tmp(t){const dir=await fs.mkdtemp(path.join(os.tmpdir(),'skillhub
 async function put(root,relative,text){const file=path.join(root,relative);await fs.mkdir(path.dirname(file),{recursive:true});await fs.writeFile(file,text);return file;}
 function resource(relative,text){const b=Buffer.from(text);return {relative,bytes:b.toString('base64'),size:b.length,hash:sha256(b)};}
 function bundle(){return {schemaVersion:1,entries:[{id:'wind',host:'claude',name:'wind',kind:'skill',license:'MIT',files:[resource('SKILL.md','---\nname: wind\ndescription: Wind data\nlicense: MIT\n---\nWind data')]}]};}
+test('batch backup preserves valid entries, deduplicates identical sources on import and reports divergent ones',async t=>{
+  const home=await tmp(t);
+  const clean=await put(home,'.agents/skills/wind/SKILL.md','---\nname: wind\ndescription: Wind data\nlicense: MIT\n---\n');
+  const blocked=await put(home,'.claude/skills/demo/SKILL.md','---\nname: demo\ndescription: Example\nlicense: MIT\n---\n');
+  await put(path.dirname(blocked),'.env','SAMPLE=fixture');
+  const scan=await scanCatalog({home,versions});
+  const ids=scan.items.filter(item=>item.path===clean||item.path===blocked).map(item=>item.id);
+  await assert.rejects(exportBundle(scan.items,ids,true),{code:'SECRET'});
+  const {bundle:result,skipped}=await exportBundle(scan.items,ids,true,{skipUnavailable:true});
+  assert.equal(result.entries.length,2);
+  assert.equal(skipped.length,1);
+  assert.equal(skipped[0].name,'demo');
+  const same=await planMigration(result,'claude',{home,versions});
+  assert.equal(same.operations.length,1);
+  assert.equal(same.conflicts.length,0);
+  result.entries[1].files=[resource('SKILL.md','---\nname: wind\ndescription: Other explanation\n---\n')];
+  const divergent=await planMigration(result,'claude',{home,versions});
+  assert.equal(divergent.conflicts.length,1);
+});
 async function release(t,version='1.1.0'){const root=await tmp(t);const b=Buffer.from('export {}');await put(root,'src/main.mjs',b);const manifest={schemaVersion:1,version,dataVersion:1,files:[{relative:'src/main.mjs',size:b.length,hash:sha256(b)}]};await put(root,'release.json',JSON.stringify(manifest));return {root,manifest};}
 test('security: JSON quoted and short credentials cannot escape the content filter',()=>{
   for(const value of ['{"api_key":"short-secret"}',JSON.stringify({['pass'+'word']:'short'}),'--token=abc123','https://user:short@example.com/mcp'])assert.equal(containsSecret(value),true,value);
@@ -121,7 +140,20 @@ test('catalog & sse: discovers hooks, sanitizes MCP preview and streams real SSE
   const state=await (await fetch(app.url+'/api/state',{headers:{cookie}})).json();
   const post=(route,body)=>fetch(app.url+'/api/'+route,{method:'POST',headers:{cookie,Origin:app.url,'Content-Type':'application/json','X-CSRF-Token':state.csrf},body:JSON.stringify(body)});
   assert.equal((await post('ai-config',{protocol:'openai',baseURL:llmUrl,model:'mock-model',key:'local-test-key',consent:true})).status,200);
-  const sseResp=await post('ai-stream',{query:'Vue 代码审查',consent:true});
+  const query='Vue 代码审查';
+  const preview=await (await post('ai-preview',{query})).json();
+  assert.equal((await post('ai-stream',{query:query+'改动',previewHash:preview.hash,consent:true})).status,400);
+  const invalid=await post('ai-config',{protocol:'openai',baseURL:'http://example.com/v1',model:'mock-model',key:'local-test-key',consent:true});
+  assert.equal((await invalid.json()).code,'URL');
+  const unrelated=await post('ai-config',{protocol:'openai',baseURL:'https://example.com/v1',model:'mock-model',key:'',consent:true});
+  assert.equal((await unrelated.json()).code,'INPUT');
+  const oversized=await post('ai-config',{protocol:'openai',baseURL:llmUrl,model:'mock-model',key:'x'.repeat(4096),persistCookie:true,consent:true});
+  assert.equal(oversized.status,413);
+  const fallback=await post('ai-stream',{query:'zzznomatchzzz',webSearch:true,consent:false});
+  const fallbackText=await fallback.text();
+  assert.ok(!fallbackText.includes('event: web_search'));
+  assert.match(fallbackText,/"results":\[\]/u);
+  const sseResp=await post('ai-stream',{query,previewHash:preview.hash,consent:true});
   assert.equal(sseResp.status,200);assert.match(sseResp.headers.get('content-type'),/text\/event-stream/);
   const text=await sseResp.text();
   assert.match(text,/event: status/);assert.match(text,/event: sending/);assert.match(text,/event: first_token/);assert.match(text,/event: token/);assert.match(text,/event: result/);
@@ -163,6 +195,9 @@ test('delete & cookie: physically deletes suites/items/hooks/mcp and persists AI
   await put(home,'.gemini/config/plugins/ponytail/plugin.json','{"name":"ponytail","version":"5.3.3"}');
   await put(home,'.gemini/config/plugins/ponytail/skills/ponytail/SKILL.md','---\nname: ponytail\ndescription: Ponytail\n---\n');
   let scan=await scanCatalog({home,versions});
+  const ecc=scan.items.filter(i=>i.host==='claude'&&i.source==='ecc@ecc');
+  await assert.rejects(deleteGroup({host:'claude',group:'ecc',items:scan.items,expectedIds:[ecc[0].id],home,versions,store,consent:true,useCli:false}),{code:'CHANGED'});
+  await fs.access(eccPlugin);
   // 1. Delete entire ecc suite on Claude
   const eccDel=await deleteGroup({host:'claude',group:'ecc',items:scan.items,home,versions,store,consent:true,useCli:false});
   assert.equal(eccDel.errors.length,0);
