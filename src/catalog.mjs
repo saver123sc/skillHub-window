@@ -1,0 +1,127 @@
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import os from 'node:os';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import { parse as jsonc } from 'jsonc-parser';
+import { parse as toml } from 'smol-toml';
+import { parse as yaml } from 'yaml';
+import { clientRoots, connectorTemplate, HOSTS, readConnectorConfig } from './adapters.mjs';
+import { assertInside, containsSecret, exists, fail, idFor, plain, readBounded, sha256, safeText } from './security.mjs';
+const exec=promisify(execFile);
+export const SUPPORTED={claude:['2.1.335'],codex:['0.172.0','0.173.0'],agy:['1.5.12','1.5.17']};
+export async function detectVersions(home=os.homedir()) {
+  const candidates={claude:[path.join(home,'.local/bin/claude.exe')],codex:[path.join(home,'.codex/packages/standalone/current/bin/codex.exe')],agy:[path.join(home,'AppData/Local/magpie-agy-cli/agy.exe'),path.join(home,'AppData/Local/agy/bin/agy.exe')]};
+  const tools=path.join(home,'.t3/tools/codex');
+  try { for(const dir of await fs.readdir(tools)) candidates.codex.push(path.join(tools,dir,'bin/codex.exe')); } catch(e) { if(e.code!=='ENOENT') throw e; }
+  const result={};
+  for(const host of HOSTS) for(const file of candidates[host].reverse()) if(await exists(file)) {
+    try { await assertInside(home,file); const out=await exec(file,['--version'],{timeout:10000,maxBuffer:8192,windowsHide:true}); result[host]=out.stdout.match(/\b\d+\.\d+\.\d+(?:-[\w.]+)?/)?.[0]||'unknown'; break; } catch { result[host]='unknown'; }
+  }
+  return result;
+}
+export async function scanCatalog({home=os.homedir(),workspaces=[],extraRoots=[],seed=[],translations={},versions={}}={}) {
+  const roots=clientRoots(home,workspaces,extraRoots); const items=[]; const issues=[]; const seen=new Set(); let inspected=0;
+  function issue(file,e) { issues.push({path:file,code:e.name?.startsWith('YAML')?'PARSE':e.code||'PARSE',message:e.code==='ENOENT'?'目录或文件不存在':e.code==='EACCES'?'无权限读取':safeText(e.message,250)}); }
+  async function read(file,kind='json') { try { await assertInside(path.dirname(file),file); const s=(await readBounded(file)).toString('utf8').replace(/^﻿/u,''); if(kind==='text')return s; if(kind==='toml')return toml(s); const errors=[];const d=jsonc(s,errors,{allowTrailingComma:true});if(errors.length)fail('PARSE','JSON 配置无法解析');return d; } catch(e) { if(e.code!=='ENOENT')issue(file,e); return null; } }
+  async function license(dir) {
+    for(let i=0;i<7;i++,dir=path.dirname(dir)) for(const name of ['LICENSE','LICENSE.md','LICENSE.txt','LICENCE']) {
+      try { const s=await readBounded(path.join(dir,name),128*1024); const text=s.toString('utf8'); if(/Permission is hereby granted, free of charge/iu.test(text))return {name:'MIT',file:path.join(dir,name)}; if(/Apache License[\s\S]*Version 2\.0/iu.test(text))return {name:'Apache-2.0',file:path.join(dir,name)}; if(/ISC License/iu.test(text))return {name:'ISC',file:path.join(dir,name)}; } catch(e) { if(e.code!=='ENOENT')return {name:'unknown'}; }
+    } return {name:'unknown'};
+  }
+  async function addSkill(file,host,scope,source,enabled,kind='skill',version='') {
+    const identity=idFor(host,scope,source,path.resolve(file)); if(seen.has(identity))return;seen.add(identity);
+    const text=await read(file,'text'); if(text===null)return;
+    try {
+      const match=text.match(/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/u);
+      if(!match)fail('PARSE','缺少 SKILL.md 前置信息');
+      const meta=yaml(match[1],{maxAliasCount:10}); if(plain(meta)&&kind==='command'&&!meta.name)meta.name=path.basename(file,'.md'); if(!plain(meta)||typeof meta.name!=='string'||typeof meta.description!=='string')fail('PARSE','技能名称或说明格式不正确');
+      const hash=sha256(Buffer.from(text)); const lic=await license(path.dirname(file));
+      if(lic.name==='unknown'&&typeof meta.license==='string'&&/^(MIT|Apache-2.0|ISC|BSD-3-Clause)$/u.test(meta.license))lic.name=meta.license;
+      const known=seed.find(s=>s.name===meta.name&&(!s.host||s.host===host));const tr=translations[identity];
+      const zh=tr?.hash===hash?tr.text:known?.description===meta.description?known.zh||'':/[㐀-鿿]/u.test(meta.description)?meta.description:'';
+      items.push({id:identity,kind,host,scope,source,path:file,name:meta.name,invocation:host==='claude'?'/'+(scope==='plugin'?source.split('@')[0]+':':'')+meta.name:host==='codex'?'$'+(scope==='plugin'?source.split('@')[0]+':':'')+meta.name:meta.name,description:safeText(meta.description),zh,hash,version,status:enabled?'discovered':'disabled',translationStatus:tr&&tr.hash!==hash?'stale':zh?'translated':'pending',license:lic.name,licenseFile:lic.file||null,transferable:kind==='skill'&&scope!=='plugin'&&lic.name!=='unknown',enabled});
+    } catch(e) {issue(file,e);}
+  }
+  async function traverse(root,host,scope,source,enabled=true,depth=0,kind='skill',version='') {
+    try {
+      if(++inspected>20000)fail('LIMIT','扫描目录数量达到上限');
+      await assertInside(root,root);
+      if(await exists(path.join(root,'SKILL.md'))) {await addSkill(path.join(root,'SKILL.md'),host,scope,source,enabled,kind,version);return;}
+      if(depth>=5)return;
+      const dirs=await fs.readdir(root,{withFileTypes:true});
+      for(const d of dirs) if(d.isDirectory()&&!d.name.startsWith('.')&&!['node_modules','vendor','dist','.git'].includes(d.name))await traverse(path.join(root,d.name),host,scope,source,enabled,depth+1,kind,version);
+    }catch(e){issue(root,e);}
+  }
+  async function connectors(file,host,scope,format=host) {
+    const text=await read(file,'text');if(text===null)return;
+    try {for(const [name,definition]of Object.entries(readConnectorConfig(format,text))) {
+      if(!plain(definition))fail('PARSE','连接器定义不是对象');
+      let preview=null;try{preview=connectorTemplate(definition);}catch{}
+      items.push({id:idFor(host,file,name),kind:'connector',host,scope,source:'MCP',path:file,name,invocation:name,description:'MCP 连接器；迁移后需在目标机器重新配置和授权。',zh:'MCP 连接器（仅配置已发现，未启动或连接验证）',hash:sha256(Buffer.from(JSON.stringify(definition))),status:definition.enabled===false||definition.disabled===true?'disabled':'configured',license:'configuration',transferable:true,definition,connectorPreview:preview});
+    }}catch(e){issue(file,e);}
+  }
+  async function scanHooks(file,host,scope,source,enabled=true,version='') {
+    if(!await exists(file))return;
+    const data=await read(file);if(!plain(data))return;
+    const rawText=await read(file,'text');if(rawText===null)return;
+    const hash=sha256(Buffer.from(rawText));
+    const groups=plain(data.hooks)?{default:data.hooks}:data;
+    const events=new Map();
+    for(const [k,v]of Object.entries(groups)) {
+      if(Array.isArray(v))events.set(k,[...(events.get(k)||[]),...v]);
+      else if(plain(v))for(const [ev,arr]of Object.entries(v))if(Array.isArray(arr))events.set(ev,[...(events.get(ev)||[]),...arr]);
+    }
+    const prefix=source.split('@')[0];
+    for(const [event,rules]of events) {
+      if(!rules.length)continue;
+      const matchers=[...new Set(rules.map(r=>typeof r?.matcher==='string'&&r.matcher?r.matcher:'*'))].slice(0,5).join(', ');
+      const id=idFor('hook',host,source,file,event);if(seen.has(id))continue;seen.add(id);
+      const zh=`钩子（Hook）在 ${event} 阶段自动触发（匹配：${matchers}，共 ${rules.length} 条规则），无需手动调用；来源：${source}。`;
+      items.push({id,kind:'hook',host,scope,source,path:file,name:`${prefix}:${event}`,invocation:`自动触发 (${event})`,description:zh,zh,hash,version,status:enabled?'configured':'disabled',translationStatus:'translated',license:'configuration',transferable:false,enabled,hookEvent:event,hookMatchers:matchers,hookCount:rules.length});
+    }
+  }
+  const claudeSettings=await read(path.join(home,'.claude/settings.json'))||{};
+  const codexSettings=await read(path.join(home,'.codex/config.toml'),'toml')||{};
+  if(plain(claudeSettings.hooks))await scanHooks(path.join(home,'.claude/settings.json'),'claude','user','settings.json',true);
+  for(const host of HOSTS)for(const root of roots[host])await traverse(root,host,workspaces.some(w=>root.startsWith(w+path.sep))?'project':'user','local');
+  const installed=await read(path.join(home,'.claude/plugins/installed_plugins.json'));
+  for(const [id,records]of Object.entries(installed?.plugins||{}))for(const p of Array.isArray(records)?records:[])if(typeof p.installPath==='string') {
+    const enabled=claudeSettings.enabledPlugins?.[id]!==false;
+    items.push({id:idFor('plugin','claude',id,p.installPath),kind:'plugin',host:'claude',scope:p.scope||'user',source:id,path:p.installPath,name:id,invocation:'/plugin',description:'完整插件。请使用客户端原生安装；不能将插件目录当成独立技能复制。',zh:'插件安装记录',version:p.version||'',status:enabled?'configured':'disabled',transferable:false});
+    await traverse(await exists(path.join(p.installPath,'skills'))?path.join(p.installPath,'skills'):p.installPath,'claude','plugin',id,enabled,0,'skill',p.version||'');
+    if(await exists(path.join(p.installPath,'commands'))) { const files=await fs.readdir(path.join(p.installPath,'commands'));for(const name of files.filter(n=>n.endsWith('.md')))await addSkill(path.join(p.installPath,'commands',name),'claude','plugin',id,enabled,'command',p.version||''); }
+    const manifest=await read(path.join(p.installPath,'.claude-plugin/plugin.json'))||{};
+    const hookFiles=Array.isArray(manifest.hooks)?manifest.hooks:typeof manifest.hooks==='string'?[manifest.hooks]:['hooks/hooks.json'];
+    for(const hf of hookFiles)if(typeof hf==='string')await scanHooks(path.resolve(p.installPath,hf),'claude','plugin',id,enabled,p.version||'');
+    if(await exists(path.join(p.installPath,'.mcp.json')))await connectors(path.join(p.installPath,'.mcp.json'),'claude','plugin');
+  }
+  const cache=path.join(home,'.codex/plugins/cache');
+  try {for(const market of await fs.readdir(cache))for(const plugin of await fs.readdir(path.join(cache,market))) {
+    const id=plugin+'@'+market;const setting=codexSettings.plugins?.[id];if(!setting)continue;
+    const base=path.join(cache,market,plugin);const versionsFound=(await fs.readdir(base)).sort((a,b)=>b.localeCompare(a,undefined,{numeric:true}));
+    if(!versionsFound.length)continue;const root=path.join(base,versionsFound[0]);const enabled=setting.enabled!==false;
+    items.push({id:idFor('plugin','codex',id),kind:'plugin',host:'codex',scope:'plugin',source:id,path:root,name:id,description:'完整 Codex 插件，采用原生安装与更新机制。',zh:'完整插件；不自动转换',status:enabled?'configured':'disabled',version:versionsFound[0],transferable:false});
+    await traverse(path.join(root,'skills'),'codex','plugin',id,enabled,0,'skill',versionsFound[0]);
+    for(const hf of ['hooks/codex-hooks.json','hooks/claude-codex-hooks.json'])await scanHooks(path.join(root,hf),'codex','plugin',id,enabled,versionsFound[0]);
+    if(await exists(path.join(root,'.mcp.json')))await connectors(path.join(root,'.mcp.json'),'codex','plugin','claude');
+  }}catch(e){issue(cache,e);}
+  const agyConfig=await read(path.join(home,'.gemini/config/config.json'))||{}; const agyPlugins=path.join(home,'.gemini/config/plugins');
+  try {for(const plugin of await fs.readdir(agyPlugins)){
+    const root=path.join(agyPlugins,plugin); const manifest=await read(path.join(root,'.claude-plugin/plugin.json'))||await read(path.join(root,'plugin.json'))||{};const enabled=agyConfig.plugins?.[plugin]?.enabled!==false;
+    items.push({id:idFor('plugin','agy',root),kind:'plugin',host:'agy',scope:'plugin',source:plugin,path:root,name:plugin,description:'Antigravity 插件目录；当前仅文件证据，未验证运行。',zh:'插件目录（发现不等于加载）',status:enabled?'discovered':'disabled',version:manifest.version||'',transferable:false});
+    await traverse(path.join(root,'skills'),'agy','plugin',plugin,enabled);
+    await scanHooks(path.join(root,'hooks.json'),'agy','plugin',plugin,enabled,manifest.version||'');
+    if(await exists(path.join(root,'mcp_config.json')))await connectors(path.join(root,'mcp_config.json'),'agy','plugin');
+  }}catch(e){issue(agyPlugins,e);}
+  for(const prefix of ['antigravity','antigravity-cli'])await traverse(path.join(home,'.gemini',prefix,'builtin/skills'),'agy','builtin',prefix,true,0,'builtin');
+  for(const [host,file]of [['claude','.claude.json'],['codex','.codex/config.toml'],['agy','.gemini/config/mcp_config.json'],['agy','.gemini/settings.json']])await connectors(path.join(home,file),host,'user');
+  for(const w of workspaces)for(const [host,file]of [['claude','.mcp.json'],['codex','.codex/config.toml'],['agy','.gemini/settings.json']])await connectors(path.join(w,file),host,'project');
+  const discovered=items.slice();
+  for(const s of seed)if(!discovered.some(i=>i.host===s.host&&i.name===s.name&&i.invocation===s.invocation)){
+    const id=idFor('seed',s.host,s.id||s.invocation||s.name),hash=sha256(Buffer.from(s.description||'')),tr=translations[id];
+    items.push({...s,id,hash,zh:tr?.hash===hash?tr.text:s.zh||'',translationStatus:tr&&tr.hash!==hash?'stale':tr||s.zh?'translated':'pending',kind:'reference',status:'reference',transferable:false,source:'可分发说明索引'});
+  }
+  return {items,issues,scannedAt:new Date().toISOString(),clients:HOSTS.map(host=>({host,version:versions[host]||'unknown',writable:SUPPORTED[host].includes(versions[host]),evidence:versions[host]?'版本探测':'未检测版本，仅只读盘点'}))};
+}
+export function publicItem(item) { const {definition,licenseFile,...rest}=item;return rest; }
