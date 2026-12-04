@@ -12,6 +12,8 @@ Windows x64 中文本地网页：描述需求，离线推荐技能；扫描 Clau
 
 ## 启动：无需安装 Node/npm，无需 Key
 
+在 [GitHub Releases](https://github.com/saver123sc/skillHub-window/releases/latest) 的 **Assets** 下载 `SkillHub-Windows-版本-win-x64.zip`。
+
 1. 将**整个便携文件夹**复制到本机可写目录，不能只复制 HTML 或启动脚本。
 2. 双击 `启动.cmd`，或在 T3 Code 的 PowerShell 终端运行 `& '.\启动.cmd'`。
 3. 浏览器打开安全启动文件后，点击“进入技能管家”。终端保持运行，使用完毕按 Ctrl+C。
@@ -84,7 +86,7 @@ Key 默认保留在当前进程内存，可选择在当前浏览器保存 30 天
 
 GitHub 的 `main` 分支收到更新时会自动打包。也可在 **Actions → 打包 Windows 便携版 → Run workflow** 手动触发。
 
-通过测试、打包和解压后启动检查后，在本次运行的 **Artifacts** 里下载 `SkillHub-Windows-版本-win-x64.zip`。运行摘要提供下载链接和 ZIP 的 SHA-256。产物保留 30 天。解压整个目录后，双击 `启动.cmd`。
+测试和启动检查通过后，`main` 上的新版本会自动发布到 **Releases**，版本来自 `package.json`。同一版本再次打包时保留首次发布的 ZIP。每次构建仍会在 **Actions → Artifacts** 保存一份 30 天，发布说明和构建摘要都提供 SHA-256。
 
 源码位于独立 SkillHub-Windows 目录，不改中广核前后端业务工程，不自动 Git 提交或推送。
 

@@ -13,6 +13,10 @@ jobs:
     name: 测试并打包 Windows x64
     runs-on: windows-2022
     timeout-minutes: 20
+    outputs:
+      version: ${{ steps.archive.outputs.version }}
+      file: ${{ steps.archive.outputs.file }}
+      sha256: ${{ steps.archive.outputs.sha256 }}
     defaults:
       run:
         shell: pwsh
@@ -78,6 +82,7 @@ jobs:
 
           "path=$zip" >> $env:GITHUB_OUTPUT
           "file=$name.zip" >> $env:GITHUB_OUTPUT
+          "version=$version" >> $env:GITHUB_OUTPUT
           "sha256=$((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant())" >> $env:GITHUB_OUTPUT
 
       - name: 上传便携 ZIP
@@ -99,3 +104,38 @@ jobs:
           "[$env:PACKAGE_NAME]($env:PACKAGE_URL)" >> $env:GITHUB_STEP_SUMMARY
           "" >> $env:GITHUB_STEP_SUMMARY
           "SHA-256: $env:PACKAGE_SHA256" >> $env:GITHUB_STEP_SUMMARY
+
+  release:
+    name: 发布 Windows 便携 ZIP
+    needs: package
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    concurrency:
+      group: release-${{ needs.package.outputs.version }}
+      cancel-in-progress: false
+    steps:
+      - name: 下载已验证的便携 ZIP
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: ${{ needs.package.outputs.file }}
+          skip-decompress: true
+
+      - name: 将新版本发布到 Releases
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: v${{ needs.package.outputs.version }}
+          PACKAGE_FILE: ${{ needs.package.outputs.file }}
+          PACKAGE_SHA256: ${{ needs.package.outputs.sha256 }}
+        run: |
+          printf '%s  %s\n' "$PACKAGE_SHA256" "$PACKAGE_FILE" | sha256sum --check
+          if assets=$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json isDraft,assets --jq 'if .isDraft then empty else .assets[].name end'); then
+            grep -Fxq -- "$PACKAGE_FILE" <<< "$assets" || { echo "已存在的 $RELEASE_TAG 缺少正式发布的 $PACKAGE_FILE" >&2; exit 1; }
+            exit 0
+          fi
+          notes=$(printf 'Windows x64 便携版。解压后双击 `启动.cmd`。\n\nSHA-256: `%s`\n' "$PACKAGE_SHA256")
+          gh release create "$RELEASE_TAG" "$PACKAGE_FILE" --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" --title "SkillHub Windows ${RELEASE_TAG#v}" --notes "$notes"
