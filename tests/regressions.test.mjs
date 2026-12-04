@@ -11,7 +11,7 @@ import { createApp } from '../src/server.mjs';
 import { stageRelease } from '../src/updater.mjs';
 import { packageRelease } from '../scripts/package.mjs';
 import { Store } from '../src/store.mjs';
-import { aiPayload, analyzeCandidates } from '../src/ai.mjs';
+import { aiPayload, analyzeCandidates, searchGithubPlugins, translateDescription } from '../src/ai.mjs';
 import { recommend } from '../src/recommend.mjs';
 const versions={claude:'2.1.335',codex:'0.173.0',agy:'1.5.12'};
 async function tmp(t){const dir=await fs.mkdtemp(path.join(os.tmpdir(),'skillhub-regression-'));t.after(()=>fs.rm(dir,{recursive:true,force:true}));return dir;}
@@ -141,8 +141,6 @@ test('catalog & sse: discovers hooks, sanitizes MCP preview and streams real SSE
   const post=(route,body)=>fetch(app.url+'/api/'+route,{method:'POST',headers:{cookie,Origin:app.url,'Content-Type':'application/json','X-CSRF-Token':state.csrf},body:JSON.stringify(body)});
   assert.equal((await post('ai-config',{protocol:'openai',baseURL:llmUrl,model:'mock-model',key:'local-test-key',consent:true})).status,200);
   const query='Vue 代码审查';
-  const preview=await (await post('ai-preview',{query})).json();
-  assert.equal((await post('ai-stream',{query:query+'改动',previewHash:preview.hash,consent:true})).status,400);
   const invalid=await post('ai-config',{protocol:'openai',baseURL:'http://example.com/v1',model:'mock-model',key:'local-test-key',consent:true});
   assert.equal((await invalid.json()).code,'URL');
   const unrelated=await post('ai-config',{protocol:'openai',baseURL:'https://example.com/v1',model:'mock-model',key:'',consent:true});
@@ -153,7 +151,7 @@ test('catalog & sse: discovers hooks, sanitizes MCP preview and streams real SSE
   const fallbackText=await fallback.text();
   assert.ok(!fallbackText.includes('event: web_search'));
   assert.match(fallbackText,/"results":\[\]/u);
-  const sseResp=await post('ai-stream',{query,previewHash:preview.hash,consent:true});
+  const sseResp=await post('ai-stream',{query,consent:true});
   assert.equal(sseResp.status,200);assert.match(sseResp.headers.get('content-type'),/text\/event-stream/);
   const text=await sseResp.text();
   assert.match(text,/event: status/);assert.match(text,/event: sending/);assert.match(text,/event: first_token/);assert.match(text,/event: token/);assert.match(text,/event: result/);
@@ -180,6 +178,47 @@ test('ranking, web candidates & github installer: scores sorted desc, rejects fo
   assert.ok(await fs.readFile(path.join(home,'.claude/skills/demo-skill/SKILL.md'),'utf8'));
   assert.ok(await fs.readFile(path.join(home,'.codex/skills/demo-skill/SKILL.md'),'utf8'));
   assert.ok(await fs.readFile(path.join(home,'.gemini/config/plugins/skill-pack/skills/demo-skill/SKILL.md'),'utf8'));
+  const scan=await scanCatalog({home,versions});
+  for(const host of ['claude','codex','agy']){
+    assert.ok(scan.items.some(item=>item.host===host&&item.repository==='demo/skill-pack'));
+  }
+});
+test('github search filters installed repositories before ranking, with client scope and distinct same-name repos',async t=>{
+  const home=await tmp(t);
+  const plugin=path.join(home,'.claude/plugins/cache/review/market/1.0');
+  await put(plugin,'skills/review/SKILL.md','---\nname: review\ndescription: Code review\n---\n');
+  await put(home,'.claude/plugins/installed_plugins.json',JSON.stringify({plugins:{'review@market':[{installPath:plugin}]}}));
+  await put(home,'.claude/plugins/known_marketplaces.json',JSON.stringify({market:{source:{source:'github',repo:'Original/Review'}}}));
+  await put(home,'.codex/skills/legacy/SKILL.md','---\nname: legacy\ndescription: Review Vue components\n---\n');
+  const {items}=await scanCatalog({home,versions,seed:[{id:'reference',host:'codex',name:'reference',repository:'docs/reference'}]});
+  const repo=(full_name,description,stargazers_count)=>({
+    full_name,html_url:`https://github.com/${full_name}`,description,stargazers_count,license:{spdx_id:'MIT'}
+  });
+  const github=[
+    repo('ORIGINAL/review','Primary plugin',1000),
+    repo('original/Review','Primary plugin',999),
+    repo('fork/review','Independent plugin',200),
+    repo('legacy/legacy','Review Vue components',100),
+    repo('docs/reference','Only an index locally',1)
+  ];
+  const fetchImpl=async()=>Response.json({items:github});
+  const any=await searchGithubPlugins('Vue',{installed:items,fetchImpl});
+  assert.equal(any.duplicates,2);
+  assert.deepEqual(any.items.map(item=>item.repo),['fork/review','docs/reference']);
+  const codex=await searchGithubPlugins('Vue',{installed:items,host:'codex',fetchImpl});
+  assert.equal(codex.duplicates,1);
+  assert.deepEqual(codex.items.map(item=>item.repo),['ORIGINAL/review','fork/review','docs/reference']);
+});
+test('translation supplies skill context and rejects altered inline commands',async()=>{
+  const description='Use `review --dry-run` only when checking Vue components.';
+  const req={id:'review',hash:'source',name:'vue-review',host:'codex',kind:'skill',description,
+    config:{protocol:'openai',baseURL:'http://127.0.0.1:8080',model:'mock',key:'test'},consent:true};
+  const result=await translateDescription(req,async payload=>{
+    assert.deepEqual(payload,{name:'vue-review',host:'codex',kind:'skill',description});
+    return {translation:'仅在检查 Vue 组件时使用 `review --dry-run`。'};
+  });
+  assert.equal(result.translation,'仅在检查 Vue 组件时使用 `review --dry-run`。');
+  await assert.rejects(translateDescription(req,async()=>({translation:'检查 Vue 组件时运行审查。'})),{code:'OUTPUT'});
 });
 test('delete & cookie: physically deletes suites/items/hooks/mcp and persists AI token in encrypted HttpOnly cookie across restarts',async t=>{
   const home=await tmp(t),root=await tmp(t),store=new Store(path.join(home,'private'));await store.init();

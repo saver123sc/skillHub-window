@@ -1,4 +1,4 @@
-# 技能管家 · SkillHub Windows 1.0.3
+# 技能管家 · SkillHub Windows 1.0.4
 
 Windows x64 中文本地网页：描述需求，离线推荐技能；扫描 Claude Code、Codex 和 Antigravity 的技能、插件及 MCP 配置；确认后通过迁移包补齐可迁移资源。
 
@@ -64,7 +64,9 @@ Windows x64 中文本地网页：描述需求，离线推荐技能；扫描 Clau
 
 Key 默认保留在当前进程内存，可选择在当前浏览器保存 30 天的加密 HttpOnly Cookie。“清除授权”同时清理这两处。更换协议或接口地址后需重新填写 Token。
 
-远程使用 HTTPS，本机回环可用 HTTP。分析、润色和翻译在确认发送内容及接口后执行，可能计费。GitHub 检索默认关闭，可以在 AI 分析时开启。模型从候选 ID 中选取条目，分析失败后显示离线匹配。
+远程使用 HTTPS，本机回环可用 HTTP。点击分析、润色或翻译会直接发送请求，可能计费。翻译时可以在编辑区对照原文校对，保存后才会更新本机清单。
+
+GitHub 检索默认关闭。开启后，按照所选客户端的已发现条目过滤可确认的重复仓库。优先比较仓库来源，缺少来源时同时核对名称和原文简介。模型从筛选后的候选中选取条目，分析失败后显示离线匹配。
 
 ## 本地更新和回退
 
@@ -79,7 +81,7 @@ Key 默认保留在当前进程内存，可选择在当前浏览器保存 30 天
 - 服务仅监听 127.0.0.1 随机端口，校验 Host、Origin、一次性授权、HttpOnly/SameSite 会话与 CSRF。
 - 面向当前可信 Windows 用户，不防御同账户恶意进程或已失陷管理员环境。
 - T3 集成指从其终端启动，不修改 T3 源码、不接管当前会话。
-- 隔离 Chrome 已验证启动、离线推荐、筛选、中文说明、工作区同步和恢复、筛选后的整组删除保护、AI 发送确认及取消。使用 390 和 1440 像素宽度检查布局。
+- 隔离 Chrome 已验证启动、离线推荐、筛选、中文说明、工作区同步和恢复、筛选后的整组删除保护、AI 一键触发及流式取消。使用 390 和 1440 像素宽度检查布局。
 - 第二台 Windows、原生客户端加载与执行、真实 MCP 连接及付费 AI 的验收边界见 `docs/验收记录.md`。
 
 ## 开发与重复发布
@@ -95,7 +97,7 @@ GitHub 的 `main` 分支收到更新时会自动打包。也可在 **Actions →
 ```powershell
 .\runtime\node.exe --test --test-concurrency=1
 .\runtime\node.exe scripts\smoke.mjs .
-.\runtime\node.exe scripts\package.mjs '..\SkillHub-Windows-1.0.3-portable'
+.\runtime\node.exe scripts\package.mjs '..\SkillHub-Windows-1.0.4-portable'
 ```
 
 测试文件不进入便携包，需在源码目录运行。打包拒绝覆盖已存在输出目录。新版本应同步更新 package/锁文件、支持矩阵、变更与验收记录，测试通过后输出新目录。发布包含运行时、依赖许可证、索引许可和逐文件 release.json，不含用户数据或测试 fixture。

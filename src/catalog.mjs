@@ -10,6 +10,15 @@ import { clientRoots, connectorTemplate, HOSTS, readConnectorConfig } from './ad
 import { assertInside, containsSecret, exists, fail, idFor, plain, readBounded, sha256, safeText } from './security.mjs';
 const exec=promisify(execFile);
 export const SUPPORTED={claude:['2.1.335'],codex:['0.172.0','0.173.0'],agy:['1.5.12','1.5.17']};
+export const SKILL_REPOSITORY_FILE='.skillhub-repository.json';
+export function githubRepoKey(value) {
+  const source=typeof value==='string'?value:value?.url;
+  if(typeof source!=='string')return '';
+  const text=source.trim();
+  const url=text.match(/^(?:https?:\/\/github\.com\/|ssh:\/\/git@github\.com\/|git@github\.com:)([\w.-]+\/[\w.-]+)(?:[/?#].*)?$/iu);
+  const repo=url?.[1]||text;
+  return /^[\w.-]+\/[\w.-]+$/u.test(repo)?repo.replace(/\.git$/iu,'').toLowerCase():'';
+}
 export async function detectVersions(home=os.homedir()) {
   const candidates={claude:[path.join(home,'.local/bin/claude.exe')],codex:[path.join(home,'.codex/packages/standalone/current/bin/codex.exe')],agy:[path.join(home,'AppData/Local/magpie-agy-cli/agy.exe'),path.join(home,'AppData/Local/agy/bin/agy.exe')]};
   const tools=path.join(home,'.t3/tools/codex');
@@ -40,7 +49,10 @@ export async function scanCatalog({home=os.homedir(),workspaces=[],extraRoots=[]
       if(lic.name==='unknown'&&typeof meta.license==='string'&&/^(MIT|Apache-2.0|ISC|BSD-3-Clause)$/u.test(meta.license))lic.name=meta.license;
       const known=seed.find(s=>s.name===meta.name&&(!s.host||s.host===host));const tr=translations[identity];
       const zh=tr?.hash===hash?tr.text:known?.description===meta.description?known.zh||'':/[㐀-鿿]/u.test(meta.description)?meta.description:'';
-      items.push({id:identity,kind,host,scope,source,path:file,name:meta.name,invocation:host==='claude'?'/'+(scope==='plugin'?source.split('@')[0]+':':'')+meta.name:host==='codex'?'$'+(scope==='plugin'?source.split('@')[0]+':':'')+meta.name:meta.name,description:safeText(meta.description),zh,hash,version,status:enabled?'discovered':'disabled',translationStatus:tr&&tr.hash!==hash?'stale':zh?'translated':'pending',license:lic.name,licenseFile:lic.file||null,transferable:kind==='skill'&&scope!=='plugin'&&lic.name!=='unknown',enabled});
+      const marker=path.join(path.dirname(file),SKILL_REPOSITORY_FILE);
+      const installed=source==='local'&&await exists(marker)?await read(marker):null;
+      const repository=githubRepoKey(installed?.repository)||githubRepoKey(meta.repository)||githubRepoKey(meta.metadata?.repository);
+      items.push({id:identity,kind,host,scope,source,repository,path:file,name:meta.name,invocation:host==='claude'?'/'+(scope==='plugin'?source.split('@')[0]+':':'')+meta.name:host==='codex'?'$'+(scope==='plugin'?source.split('@')[0]+':':'')+meta.name:meta.name,description:safeText(meta.description),zh,hash,version,status:enabled?'discovered':'disabled',translationStatus:tr&&tr.hash!==hash?'stale':zh?'translated':'pending',license:lic.name,licenseFile:lic.file||null,transferable:kind==='skill'&&scope!=='plugin'&&lic.name!=='unknown',enabled});
     } catch(e) {issue(file,e);}
   }
   async function traverse(root,host,scope,source,enabled=true,depth=0,kind='skill',version='') {
@@ -87,12 +99,15 @@ export async function scanCatalog({home=os.homedir(),workspaces=[],extraRoots=[]
   if(plain(claudeSettings.hooks))await scanHooks(path.join(home,'.claude/settings.json'),'claude','user','settings.json',true);
   for(const host of HOSTS)for(const root of roots[host])await traverse(root,host,workspaces.some(w=>root.startsWith(w+path.sep))?'project':'user','local');
   const installed=await read(path.join(home,'.claude/plugins/installed_plugins.json'));
+  const claudeMarkets=await read(path.join(home,'.claude/plugins/known_marketplaces.json'))||{};
   for(const [id,records]of Object.entries(installed?.plugins||{}))for(const p of Array.isArray(records)?records:[])if(typeof p.installPath==='string') {
     const enabled=claudeSettings.enabledPlugins?.[id]!==false;
-    items.push({id:idFor('plugin','claude',id,p.installPath),kind:'plugin',host:'claude',scope:p.scope||'user',source:id,path:p.installPath,name:id,invocation:'/plugin',description:'完整插件。请使用客户端原生安装；不能将插件目录当成独立技能复制。',zh:'插件安装记录',version:p.version||'',status:enabled?'configured':'disabled',transferable:false});
+    const manifest=await read(path.join(p.installPath,'.claude-plugin/plugin.json'))||{};
+    const marketSource=claudeMarkets[id.split('@')[1]]?.source;
+    const repository=await exists(p.installPath)?githubRepoKey(manifest.repository)||githubRepoKey(marketSource?.repo||marketSource?.url):'';
+    items.push({id:idFor('plugin','claude',id,p.installPath),kind:'plugin',host:'claude',scope:p.scope||'user',source:id,repository,path:p.installPath,name:id,invocation:'/plugin',description:'完整插件。请使用客户端原生安装；不能将插件目录当成独立技能复制。',zh:'插件安装记录',version:p.version||'',status:enabled?'configured':'disabled',transferable:false});
     await traverse(await exists(path.join(p.installPath,'skills'))?path.join(p.installPath,'skills'):p.installPath,'claude','plugin',id,enabled,0,'skill',p.version||'');
     if(await exists(path.join(p.installPath,'commands'))) { const files=await fs.readdir(path.join(p.installPath,'commands'));for(const name of files.filter(n=>n.endsWith('.md')))await addSkill(path.join(p.installPath,'commands',name),'claude','plugin',id,enabled,'command',p.version||''); }
-    const manifest=await read(path.join(p.installPath,'.claude-plugin/plugin.json'))||{};
     const hookFiles=Array.isArray(manifest.hooks)?manifest.hooks:typeof manifest.hooks==='string'?[manifest.hooks]:['hooks/hooks.json'];
     for(const hf of hookFiles)if(typeof hf==='string'){
       const file=path.resolve(p.installPath,hf);
@@ -106,7 +121,10 @@ export async function scanCatalog({home=os.homedir(),workspaces=[],extraRoots=[]
     const id=plugin+'@'+market;const setting=codexSettings.plugins?.[id];if(!setting)continue;
     const base=path.join(cache,market,plugin);const versionsFound=(await fs.readdir(base)).sort((a,b)=>b.localeCompare(a,undefined,{numeric:true}));
     if(!versionsFound.length)continue;const root=path.join(base,versionsFound[0]);const enabled=setting.enabled!==false;
-    items.push({id:idFor('plugin','codex',id),kind:'plugin',host:'codex',scope:'plugin',source:id,path:root,name:id,description:'完整 Codex 插件，采用原生安装与更新机制。',zh:'完整插件；不自动转换',status:enabled?'configured':'disabled',version:versionsFound[0],transferable:false});
+    const manifest=await read(path.join(root,'.codex-plugin/plugin.json'))||{};
+    const marketplace=codexSettings.marketplaces?.[market];
+    const repository=githubRepoKey(manifest.repository)||(marketplace?.source_type==='git'?githubRepoKey(marketplace.source):'');
+    items.push({id:idFor('plugin','codex',id),kind:'plugin',host:'codex',scope:'plugin',source:id,repository,path:root,name:id,description:'完整 Codex 插件，采用原生安装与更新机制。',zh:'完整插件；不自动转换',status:enabled?'configured':'disabled',version:versionsFound[0],transferable:false});
     await traverse(path.join(root,'skills'),'codex','plugin',id,enabled,0,'skill',versionsFound[0]);
     for(const hf of ['hooks/codex-hooks.json','hooks/claude-codex-hooks.json'])await scanHooks(path.join(root,hf),'codex','plugin',id,enabled,versionsFound[0]);
     if(await exists(path.join(root,'.mcp.json')))await connectors(path.join(root,'.mcp.json'),'codex','plugin','claude');
@@ -114,7 +132,7 @@ export async function scanCatalog({home=os.homedir(),workspaces=[],extraRoots=[]
   const agyConfig=await read(path.join(home,'.gemini/config/config.json'))||{}; const agyPlugins=path.join(home,'.gemini/config/plugins');
   try {for(const plugin of await fs.readdir(agyPlugins)){
     const root=path.join(agyPlugins,plugin); const manifest=await read(path.join(root,'.claude-plugin/plugin.json'))||await read(path.join(root,'plugin.json'))||{};const enabled=agyConfig.plugins?.[plugin]?.enabled!==false;
-    items.push({id:idFor('plugin','agy',root),kind:'plugin',host:'agy',scope:'plugin',source:plugin,path:root,name:plugin,description:'Antigravity 插件目录；当前仅文件证据，未验证运行。',zh:'插件目录（发现不等于加载）',status:enabled?'discovered':'disabled',version:manifest.version||'',transferable:false});
+    items.push({id:idFor('plugin','agy',root),kind:'plugin',host:'agy',scope:'plugin',source:plugin,repository:githubRepoKey(manifest.repository),path:root,name:plugin,description:'Antigravity 插件目录；当前仅文件证据，未验证运行。',zh:'插件目录（发现不等于加载）',status:enabled?'discovered':'disabled',version:manifest.version||'',transferable:false});
     await traverse(path.join(root,'skills'),'agy','plugin',plugin,enabled);
     await scanHooks(path.join(root,'hooks.json'),'agy','plugin',plugin,enabled,manifest.version||'');
     if(await exists(path.join(root,'mcp_config.json')))await connectors(path.join(root,'mcp_config.json'),'agy','plugin');

@@ -35,7 +35,7 @@ async function api(route,body){
   return data;
 }
 function action(id,fn,success){$(id).addEventListener('click',async()=>{const button=$(id);const before=statusRevision;try{button.disabled=true;const result=await fn();if(result!==false&&statusRevision===before)status(success||`${button.textContent.trim()} 已完成`);}catch(e){status(e.message,true);}finally{button.disabled=id==='export'&&!selected.size;}});}
-function confirmDialog(message,{title='确认操作',confirmText='确认',danger=false,preview}={}){
+function confirmDialog(message,{title='确认操作',confirmText='确认',danger=false}={}){
   const previousFocus=document.activeElement;
   const dialog=el('dialog',undefined,'action-dialog');
   dialog.setAttribute('aria-labelledby','action-dialog-title');
@@ -50,13 +50,7 @@ function confirmDialog(message,{title='确认操作',confirmText='确认',danger
   const actions=el('div',undefined,'dialog-actions');
   const cancel=el('button','取消','secondary');cancel.type='button';
   const accept=el('button',confirmText,danger?'danger':'');accept.type='button';
-  actions.append(cancel,accept);shell.append(head,copy);
-  if(preview){
-    const details=el('details',undefined,'request-preview');
-    details.append(el('summary','查看发送内容'),el('pre',preview));
-    shell.append(details);
-  }
-  shell.append(actions);dialog.append(shell);
+  actions.append(cancel,accept);shell.append(head,copy,actions);dialog.append(shell);
   return new Promise(resolve=>{
     let settled=false;
     const finish=accepted=>{
@@ -73,9 +67,6 @@ function confirmDialog(message,{title='确认操作',confirmText='确认',danger
     dialog.addEventListener('click',event=>{if(event.target===dialog)finish(false);});
     document.body.append(dialog);dialog.showModal();cancel.focus({preventScroll:true});
   });
-}
-function confirmAi(title,preview){
-  return confirmDialog(`目标接口：${state.ai.baseURL}\n模型：${state.ai.model}\n此请求可能计费。`,{title,preview,confirmText:'确认发送'});
 }
 function tab(name){
   document.querySelectorAll('.panel').forEach(n=>n.classList.toggle('active',n.id===name));
@@ -242,7 +233,6 @@ function itemCard(item,reasons=[],isCatalog=false,rawQuery='',rank=null,score=nu
       if(!state?.ai?.configured){status('请先在「设置与更新」配置 AI，再点击翻译。',true);return;}
       translate.disabled=true;
       try{
-        if(!await confirmAi('发送技能原始说明',item.description))return;
         translate.textContent='正在翻译…';
         const r=await api('ai-translate',{id:item.id,hash:item.hash,consent:true});
         showTranslationEditor(item,editorMount,r.translation,'ai');
@@ -487,10 +477,6 @@ action('ai-recommend',async()=>{
   if(!state?.ai?.configured)throw new Error('请先在「设置与更新」配置 AI，再点击发送');
   const installedOnly=$('installed-only').checked,webSearch=$('web-search').checked&&!installedOnly;
   const request={query:rawQuery,host:$('filter-host').value,installedOnly,webSearch};
-  const preview=await api('ai-preview',request);
-  const sent=preview.payload;
-  const message=`目标接口：${preview.endpoint}\n模型：${preview.model}\n将发送需求和 ${sent.candidates.length} 条候选说明。${preview.webSearch?'\n开启 GitHub 检索，将发送关键词给 GitHub，并把候选仓库摘要交给模型。':''}\n此请求可能计费。`;
-  if(!await confirmDialog(message,{title:'确认发送 AI 分析',confirmText:'确认发送',preview:JSON.stringify(sent,null,2)}))return false;
   const box=$('ai-stream-box'),stage=$('ai-stream-stage'),meta=$('ai-stream-meta'),out=$('ai-stream-output'),cancelBtn=$('ai-stream-cancel');
   box.hidden=false;stage.className='stream-badge';stage.textContent='正在提交本机服务…';meta.textContent='等待连接 SSE…';out.textContent='';cancelBtn.hidden=false;
   const started=Date.now();let ttft=null,chars=0,endpointInfo='',finalResult=null;
@@ -499,14 +485,18 @@ action('ai-recommend',async()=>{
   activeStreamAbort=new AbortController();
   try{
     status('已发起 AI 流式请求，正在等待响应…');
-    const resp=await fetch('/api/ai-stream',{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':csrf},body:JSON.stringify({...request,previewHash:preview.hash,consent:true}),signal:activeStreamAbort.signal});
+    const resp=await fetch('/api/ai-stream',{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':csrf},body:JSON.stringify({...request,consent:true}),signal:activeStreamAbort.signal});
     if(!resp.ok){const err=await resp.json().catch(()=>({}));throw new Error(err.error||`HTTP ${resp.status}`);}
     const reader=resp.body.getReader();const decoder=new TextDecoder();let buf='',thinkingOpen=false;
     const handleEvent=(event,data)=>{
       if(event==='status'){stage.textContent=`本机已接收（本地候选 ${data.candidates} 项）`;endpointInfo=data.model?`${data.model} @ ${data.endpoint||'未配置'}`:'未配置模型';updateMeta();}
       else if(event==='web_search'){
         if(data.stage==='searching'){stage.textContent='正在搜索 GitHub 互联网插件…';status('正在搜索 GitHub 公开插件/技能仓库…');}
-        else{stage.textContent=`GitHub 检索到 ${data.count} 个候选仓库`;out.textContent+=`[GitHub 检索] 命中 ${data.count} 个仓库${data.repos?.length?'：'+data.repos.join(', '):''}${data.warning?'（'+data.warning+'）':''}\n`;}
+        else{
+          const excluded=data.duplicates?`，过滤本机已有 ${data.duplicates} 项`:'';
+          stage.textContent=`GitHub 候选 ${data.count} 项${excluded}`;
+          out.textContent+=`[GitHub 检索] 保留 ${data.count} 项${excluded}${data.repos?.length?'：'+data.repos.join(', '):''}${data.warning?'（'+data.warning+'）':''}\n`;
+        }
         updateMeta();
       }
       else if(event==='sending'){stage.textContent='已发送至上游接口，等待首字…';endpointInfo=`${data.protocol} · ${data.model} @ ${data.endpoint}`;updateMeta();status(`已发送至 ${data.endpoint}（${data.model}），等待首字返回…`);}
@@ -549,6 +539,7 @@ action('ai-recommend',async()=>{
       webSorted.forEach((w,idx)=>list.append(webPluginCard(w,idx+1)));
     }
     if(r.webWarning)list.append(el('p',r.webWarning,'notice'));
+    if(r.webDuplicates)list.append(el('p',`GitHub 检索已过滤本机已有的 ${r.webDuplicates} 个仓库。`,'muted'));
     if(!localSorted.length&&!webSorted.length)list.append(el('div','没有足够相关的条目。试试补充技术名或具体任务。','empty'));
     if(r.mode==='ai'){
       stage.textContent=`AI 分析完成（${totalSec}s）`;
@@ -734,7 +725,13 @@ load().catch(e=>{$('scan-summary').textContent='读取清单失败，可重新�
 function makeTranslationEditor(item,mount,initialText,source='manual'){
   const editor=el('section',undefined,'inline-editor');
   editor.append(el('h3',source==='ai'?'AI 翻译结果':'编辑中文说明'));
-  editor.append(el('p',source==='ai'?'AI 翻译已返回。检查内容后保存；这只更新本工具的中文说明，不改原技能文件。':'这里编辑的是本工具显示的中文说明，不会修改原技能文件。','muted'));
+  editor.append(el('p',source==='ai'?'对照原文校对译文，再保存到本机清单。':'这里编辑的是本工具显示的中文说明，不会修改原技能文件。','muted'));
+  if(source==='ai'){
+    const original=el('details',undefined,'translation-original');
+    original.open=true;
+    original.append(el('summary','原始说明'),el('p',item.description,'muted'));
+    editor.append(original);
+  }
   const label=el('label','中文说明');const field=el('textarea');field.rows=4;field.maxLength=20000;field.value=String(initialText??item.zh??'');field.setAttribute('aria-label','中文说明');label.append(field);editor.append(label);
   const row=el('div',undefined,'row');const save=el('button','保存中文说明');save.type='button';const cancel=el('button','取消编辑','secondary');cancel.type='button';row.append(save,cancel);editor.append(row);
   save.addEventListener('click',async()=>{save.disabled=true;status('正在保存中文说明…');try{await api('translation',{id:item.id,hash:item.hash,text:field.value,consent:true});await load();status('中文说明已保存');}catch(e){status(e.message,true);}finally{if(save.isConnected)save.disabled=false;}});
@@ -752,7 +749,6 @@ function setupQueryTools(){
     if(!state?.ai?.configured){status('请先在「设置与更新」配置 AI，再使用润色建议。',true);return;}
     refine.disabled=true;
     try{
-      if(!await confirmAi('发送需求用于润色',query))return;
       refine.classList.add('loading');refine.setAttribute('aria-busy','true');status('正在生成润色建议…');
       const data=await api('ai-refine',{query,consent:true});result.replaceChildren(el('p','AI 润色建议','eyebrow'),el('p',data.suggestion,'suggestion-text'));if(data.tip)result.append(el('p','补充提示：'+data.tip,'muted'));
       const actions=el('div',undefined,'row');const use=el('button','采用润色内容','secondary');use.type='button';use.addEventListener('click',()=>{field.value=data.suggestion;result.hidden=true;status('已将润色内容放回需求输入框');field.focus();});

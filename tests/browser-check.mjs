@@ -21,8 +21,17 @@ await fs.writeFile(path.join(source,'second-skill','.env'),'SAMPLE=fixture');
 let requests=0,disconnects=0;
 const mock=http.createServer((req,res)=>{
   requests++;
-  req.resume();
+  let raw='';
+  req.on('data',chunk=>{raw+=chunk;});
   req.once('end',()=>{
+    const body=JSON.parse(raw);
+    if(!body.stream){
+      const input=JSON.parse(body.messages[1].content);
+      const output=input.description?{translation:'检查 Vue 组件的代码与交互。'}:{suggestion:'重构 Vue 页面并验证交互。'};
+      res.writeHead(200,{'Content-Type':'application/json'});
+      res.end(JSON.stringify({choices:[{message:{content:JSON.stringify(output)},finish_reason:'stop'}]}));
+      return;
+    }
     res.writeHead(200,{'Content-Type':'text/event-stream'});
     res.flushHeaders();
     res.once('close',()=>{if(!res.writableEnded)disconnects++;});
@@ -178,15 +187,26 @@ try{
   await click('#save-ai');
   await until('document.querySelector("#ai-saved-hint").textContent.includes("已启用")');
   await tab('recommend');
-  await click('#ai-recommend');
-  await until('!!document.querySelector("dialog[open]")');
-  assert.equal(requests,0);
-  assert.equal(await run('document.activeElement.textContent'),'取消');
-  await clickAccept();
-  await until('document.querySelector("#ai-stream-stage").textContent.includes("等待首字")');
-  const deadline=Date.now()+5000;
-  while(!requests&&Date.now()<deadline)await new Promise(r=>setTimeout(r,25));
+  await click('#ai-refine');
+  await until('!document.querySelector("#ai-refine-result").hidden');
+  assert.equal(await run('!!document.querySelector("dialog[open]")'),false);
   assert.equal(requests,1);
+  await tab('catalog');
+  await fill('search','vue-review');
+  await click('#catalog-list article summary');
+  await run('Array.from(document.querySelectorAll("#catalog-list article button")).find(b=>b.textContent==="AI 辅助翻译").click();true');
+  await until('!!document.querySelector(".translation-original")');
+  assert.match(await run('document.querySelector(".translation-original").textContent'),/Vue 页面审查/u);
+  assert.equal(await run('document.querySelector(".inline-editor textarea").value'),'检查 Vue 组件的代码与交互。');
+  assert.equal(await run('!!document.querySelector("dialog[open]")'),false);
+  assert.equal(requests,2);
+  await tab('recommend');
+  await click('#ai-recommend');
+  await until('document.querySelector("#ai-stream-stage").textContent.includes("等待首字")');
+  assert.equal(await run('!!document.querySelector("dialog[open]")'),false);
+  const deadline=Date.now()+5000;
+  while(requests<3&&Date.now()<deadline)await new Promise(r=>setTimeout(r,25));
+  assert.equal(requests,3);
   await click('#ai-stream-cancel');
   await until('document.querySelector("#ai-stream-stage").textContent==="已取消"');
   while(!disconnects&&Date.now()<deadline)await new Promise(r=>setTimeout(r,25));
@@ -201,6 +221,6 @@ try{
     }
   }
   assert.deepEqual(exceptions,[]);
-  console.log(JSON.stringify({browser:'isolated headless Chrome',fileBootstrap:true,strictSession:true,offlineRecommendations:recommendations,catalogFilter:true,translation:true,partialBackup:true,workspaceSync:true,workspaceMcpConfig:true,stalePreviewHidden:true,restore:true,filteredDeleteProtected:true,aiConsent:true,aiAbortPropagated:true,widths:[390,1440],uncaughtExceptions:0,paidRequests:0}));
+  console.log(JSON.stringify({browser:'isolated headless Chrome',fileBootstrap:true,strictSession:true,offlineRecommendations:recommendations,catalogFilter:true,translation:true,partialBackup:true,workspaceSync:true,workspaceMcpConfig:true,stalePreviewHidden:true,restore:true,filteredDeleteProtected:true,aiSingleClick:['recommend','refine','translate'],aiAbortPropagated:true,widths:[390,1440],uncaughtExceptions:0,paidRequests:0}));
   await call('Browser.close').catch(()=>{});
 }finally{chrome.kill();await exited;await instance.close();mock.closeAllConnections();mock.close();await fs.rm(temporary,{recursive:true,force:true,maxRetries:10,retryDelay:100});}

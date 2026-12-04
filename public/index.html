@@ -53,9 +53,10 @@
             </div>
             <div class="row recommend-actions">
               <button id="recommend-run">离线推荐</button>
-              <button id="ai-recommend" class="secondary">AI 分析 ↗</button>
+              <button id="ai-recommend" class="secondary" aria-describedby="ai-send-note">AI 分析 ↗</button>
               <button id="configure-ai" class="text-button" type="button" hidden>配置 AI</button>
             </div>
+            <p id="ai-send-note" class="query-hint">点击 AI 按钮会向已配置的接口发送请求，可能计费。</p>
           </div>
           <aside class="recommend-aside" aria-labelledby="inventory-title">
             <h3 id="inventory-title">能力概览</h3>

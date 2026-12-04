@@ -4,10 +4,10 @@ import path from 'node:path';
 import { createCipheriv, createDecipheriv, randomBytes, timingSafeEqual } from 'node:crypto';
 import { scanCatalog, publicItem, detectVersions } from './catalog.mjs';
 import { recommend } from './recommend.mjs';
-import { aiPayload, analyzeCandidates, endpoint, refineQuery, searchGithubPlugins, translateDescription } from './ai.mjs';
+import { analyzeCandidates, endpoint, refineQuery, searchGithubPlugins, translateDescription } from './ai.mjs';
 import { applyPlan, deleteGroup, deleteItem, exportBundle, groupOf, installGithubPlugin, planMigration, validateBundle, connectorPlan } from './migration.mjs';
 import { inspectRelease, stageRelease, versionTuple } from './updater.mjs';
-import { assertInside, containsSecret, fail, plain, readBounded, requireConsent, safeText, sha256 } from './security.mjs';
+import { assertInside, containsSecret, fail, plain, readBounded, requireConsent, safeText } from './security.mjs';
 const nonce=()=>randomBytes(32).toString('hex');
 const equal=(a,b)=>typeof a==='string'&&typeof b==='string'&&a.length===b.length&&timingSafeEqual(Buffer.from(a),Buffer.from(b));
 export async function createApp({store,home,root,versions:providedVersions,seed:providedSeed,updateRoot}={}) {
@@ -36,10 +36,6 @@ export async function createApp({store,home,root,versions:providedVersions,seed:
   async function ensureScan(){return catalog||await scan();}
   function invalidateCatalog(){catalog=null;scanInProgress=null;}
   function publicCatalog(){return {...catalog,items:catalog.items.map(i=>({...publicItem(i),group:groupOf(i)}))};}
-  function aiPreview(b,rows){
-    const preview={endpoint:aiConfig.baseURL||'',model:aiConfig.model||'',protocol:aiConfig.protocol||'',webSearch:b.webSearch===true&&b.installedOnly!==true,payload:aiPayload(b.query,rows.map(r=>r.item))};
-    return {...preview,hash:sha256(Buffer.from(JSON.stringify(preview)))};
-  }
   const server=http.createServer(async(req,res)=>{
     const headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Frame-Options':'DENY','Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"};
     const send=(status,data,type='application/json; charset=utf-8',extra={})=>{res.writeHead(status,{...headers,'Content-Type':type,...extra});res.end(type.startsWith('application/json')?JSON.stringify(data):data);};
@@ -135,22 +131,16 @@ export async function createApp({store,home,root,versions:providedVersions,seed:
           });
           return send(200,result);
         }
-        case '/api/ai-preview':{
-          const c=await ensureScan();
-          const rows=pickCandidates(c.items,b.query,{host:b.host||'',installedOnly:b.installedOnly===true});
-          return send(200,aiPreview(b,rows));
-        }
         case '/api/ai':{
           const c=await ensureScan();
           const rows=pickCandidates(c.items,b.query,{host:b.host||'',installedOnly:b.installedOnly===true});
-          const web=aiConfig.key&&b.consent===true&&b.webSearch===true&&b.installedOnly!==true?await searchGithubPlugins(b.query):{items:[],warning:''};
+          const web=aiConfig.key&&b.consent===true&&b.webSearch===true&&b.installedOnly!==true?await searchGithubPlugins(b.query,{installed:c.items,host:b.host}):{items:[],warning:''};
           const result=await analyzeCandidates({query:b.query,candidates:rows.map(r=>r.item),webCandidates:web.items,config:aiConfig,consent:b.consent});
           return send(200,enrichAiResult(result,c.items,rows,web));
         }
         case '/api/ai-stream':{
           const c=await ensureScan();
           const rows=pickCandidates(c.items,b.query,{host:b.host||'',installedOnly:b.installedOnly===true});
-          if(b.previewHash!==undefined&&b.previewHash!==aiPreview(b,rows).hash)fail('CHANGED','发送内容或 AI 配置已变化，请重新确认');
           res.writeHead(200,{...headers,'Content-Type':'text/event-stream; charset=utf-8','Cache-Control':'no-cache, no-transform','Connection':'keep-alive','X-Accel-Buffering':'no'});
           res.flushHeaders?.();
           const emit=(event,data)=>{if(!res.destroyed&&!res.writableEnded)res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);};
@@ -163,8 +153,8 @@ export async function createApp({store,home,root,versions:providedVersions,seed:
           let web={items:[],warning:''};
           if(webSearch) {
             emit('web_search',{stage:'searching',message:'正在搜索 GitHub 互联网最佳插件/技能仓库…'});
-            web=await searchGithubPlugins(b.query,{signal:ac.signal});
-            emit('web_search',{stage:'found',count:web.items.length,warning:web.warning,repos:web.items.map(w=>w.repo)});
+            web=await searchGithubPlugins(b.query,{signal:ac.signal,installed:c.items,host:b.host});
+            emit('web_search',{stage:'found',count:web.items.length,duplicates:web.duplicates,warning:web.warning,repos:web.items.map(w=>w.repo)});
           }
           if(ac.signal.aborted)return;
           const result=await analyzeCandidates({query:b.query,candidates:rows.map(r=>r.item),webCandidates:web.items,config,consent:b.consent,signal:ac.signal,onEvent:ev=>emit(ev.type,ev)});
@@ -179,7 +169,7 @@ export async function createApp({store,home,root,versions:providedVersions,seed:
           });
           return send(200,result);
         }
-        case '/api/ai-translate':{const item=(await ensureScan()).items.find(i=>i.id===b.id);if(!item)fail('ITEM','没有此条目');if(b.hash!==undefined&&b.hash!==item.hash)fail('CHANGED','原始说明已变化，请刷新后重试');const result=await translateDescription({id:item.id,description:item.description,hash:item.hash,config:aiConfig,consent:b.consent});return send(200,result);}
+        case '/api/ai-translate':{const item=(await ensureScan()).items.find(i=>i.id===b.id);if(!item)fail('ITEM','没有此条目');if(b.hash!==undefined&&b.hash!==item.hash)fail('CHANGED','原始说明已变化，请刷新后重试');const result=await translateDescription({id:item.id,description:item.description,hash:item.hash,name:item.name,host:item.host,kind:item.kind,config:aiConfig,consent:b.consent});return send(200,result);}
         case '/api/ai-refine':{const result=await refineQuery({query:b.query,config:aiConfig,consent:b.consent});return send(200,result);}
         case '/api/update-preview':{const manifest=await inspectRelease(b.directory);const id=nonce();if(releases.size>=30)releases.clear();releases.set(id,{directory:b.directory,manifest});return send(200,{id,version:manifest.version,files:manifest.files.length,message:'校验值不能代替发布者签名；仅导入可信来源的发布目录'});}
         case '/api/update':{const r=releases.get(b.id);if(!r)fail('PLAN','请重新预览更新');const result=await stageRelease(r.directory,updateRoot||path.join(store.dir,'updates'),b.consent,version,r.manifest);releases.delete(b.id);return send(200,result);}
@@ -212,7 +202,7 @@ function enrichAiResult(result,allItems,rows,web) {
   } else if(web?.items?.length) {
     webResults=web.items.slice(0,5).map((w,idx)=>{const relevance=Math.max(55,82-idx*5);return {...w,relevanceScore:relevance,popularityScore:popularity(w),score:combined(relevance,w),reason:'GitHub 热门候选 · ★ '+Number(w.stars||0).toLocaleString()+' · 综合需求相关度、热度与许可证',targets:['claude','codex','agy']};}).sort((a,b)=>(b.score||0)-(a.score||0)||(b.stars||0)-(a.stars||0));
   }
-  return {...result,results:local,webResults,webWarning:web?.warning||''};
+  return {...result,results:local,webResults,webWarning:web?.warning||'',webDuplicates:web?.duplicates||0};
 }
 function selectedWorkspace(p,settings){if(!p)return null;if(!settings.workspaces?.includes(p))fail('PATH','工作区未列入扫描范围');return p;}
 export function planView(plan){return {id:plan.id,host:plan.host,workspace:plan.workspace,operations:plan.operations.map(({target,hash,expectedHash})=>({target,hash,action:expectedHash===null?'新建':'备份后修改'})),conflicts:plan.conflicts,blocked:plan.blocked,pending:plan.pending};}

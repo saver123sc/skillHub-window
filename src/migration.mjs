@@ -7,7 +7,8 @@ import { parse as yaml } from 'yaml';
 import { appendConnector, connectorTemplate, removeConnector, removeTomlTable } from './adapters.mjs';
 import { parse as parseJsonc, modify, applyEdits } from 'jsonc-parser';
 export { connectorTemplate } from './adapters.mjs';
-import { SUPPORTED } from './catalog.mjs';
+import { SKILL_REPOSITORY_FILE, SUPPORTED } from './catalog.mjs';
+import { atomicWrite } from './store.mjs';
 import { assertInside, containsSecret, exists, fail, LIMITS, plain, readBounded, safeRelative, sensitiveResource, sha256, requireConsent, safeText, walkFiles } from './security.mjs';
 import { randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
@@ -137,15 +138,21 @@ async function findSkillDirs(root,depth=0,out=[]) {
   }
   return out;
 }
-async function copySafeSkill(skillDir,targetDir,rootGuard) {
+async function copySafeSkill(skillDir,targetDir,rootGuard,repository) {
   const files=await walkFiles(skillDir);
   if(files.some(f=>sensitiveResource(f.relative)))fail('SECRET','仓库技能包含敏感文件类型，已拒绝安装');
   await fs.mkdir(targetDir,{recursive:true});await assertInside(rootGuard,targetDir);
   for(const f of files) {
+    if(f.relative.toLowerCase()===SKILL_REPOSITORY_FILE)continue;
     const dest=path.join(targetDir,...f.relative.split('/'));
     await assertInside(targetDir,dest);
     await fs.mkdir(path.dirname(dest),{recursive:true});
     await fs.writeFile(dest,f.bytes);
+  }
+  if(repository){
+    const marker=path.join(targetDir,SKILL_REPOSITORY_FILE);
+    await assertInside(targetDir,marker);
+    await atomicWrite(marker,JSON.stringify({repository})+'\n');
   }
 }
 export async function installGithubPlugin({repo,hosts=[],home,versions={},consent=false,cloneSource=null}={}) {
@@ -193,11 +200,11 @@ export async function installGithubPlugin({repo,hosts=[],home,versions={},consen
       }
       if(host==='claude') {
         const root=path.join(home,'.claude','skills');await fs.mkdir(root,{recursive:true});
-        for(const s of skills)await copySafeSkill(s.dir,path.join(root,s.name),root);
+        for(const s of skills)await copySafeSkill(s.dir,path.join(root,s.name),root,url);
         results.push({host,status:'installed',method:'skills-dir',installed:skills.length,names:skills.map(s=>s.name),target:root,message:`已安装 ${skills.length} 个技能到 ~/.claude/skills`});
       } else if(host==='codex') {
         const root=path.join(home,'.codex','skills');await fs.mkdir(root,{recursive:true});
-        for(const s of skills)await copySafeSkill(s.dir,path.join(root,s.name),root);
+        for(const s of skills)await copySafeSkill(s.dir,path.join(root,s.name),root,url);
         results.push({host,status:'installed',method:'skills-dir',installed:skills.length,names:skills.map(s=>s.name),target:root,message:`已安装 ${skills.length} 个技能到 ~/.codex/skills`});
       } else if(host==='agy') {
         const pluginsRoot=path.join(home,'.gemini','config','plugins');await fs.mkdir(pluginsRoot,{recursive:true});
