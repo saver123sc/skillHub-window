@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "toolVersion": "1.0.2",
+  "toolVersion": "1.0.3",
   "platform": "win32-x64",
   "verificationDate": "2026-12-04",
   "meaning": "下列版本在来源机器与本机只读探测过，配置解析和写入在脱敏临时目录测试过。不是目标机器客户端已加载、执行或授权的证明。未匹配的版本只读。",

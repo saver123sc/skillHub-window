@@ -1,6 +1,14 @@
-# 技能管家 · SkillHub Windows 1.0.2
+# 技能管家 · SkillHub Windows 1.0.3
 
 Windows x64 中文本地网页：描述需求，离线推荐技能；扫描 Claude Code、Codex 和 Antigravity 的技能、插件及 MCP 配置；确认后通过迁移包补齐可迁移资源。
+
+## 界面与验收截图
+
+以下为 1.0.3 在隔离 Chrome 中使用测试数据拍摄的界面。
+
+![桌面需求推荐页，显示侧栏导航、需求输入及推荐入口](docs/screenshots/recommend-desktop.png)
+
+[推荐结果截图](docs/screenshots/results-desktop.png) · [技能清单截图](docs/screenshots/catalog-desktop.png) · [窄屏截图](docs/screenshots/recommend-mobile.png) · [完整验收记录](docs/验收记录.md)
 
 ## 启动：无需安装 Node/npm，无需 Key
 
@@ -85,7 +93,7 @@ GitHub 的 `main` 分支收到更新时会自动打包。也可在 **Actions →
 ```powershell
 .\runtime\node.exe --test --test-concurrency=1
 .\runtime\node.exe scripts\smoke.mjs .
-.\runtime\node.exe scripts\package.mjs '..\SkillHub-Windows-1.0.2-portable'
+.\runtime\node.exe scripts\package.mjs '..\SkillHub-Windows-1.0.3-portable'
 ```
 
 测试文件不进入便携包，需在源码目录运行。打包拒绝覆盖已存在输出目录。新版本应同步更新 package/锁文件、支持矩阵、变更与验收记录，测试通过后输出新目录。发布包含运行时、依赖许可证、索引许可和逐文件 release.json，不含用户数据或测试 fixture。

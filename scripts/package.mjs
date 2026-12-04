@@ -3,7 +3,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { assertInside, containsSecret, exists, fail, readBounded, sha256, safeRelative, sensitiveResource } from '../src/security.mjs';
 import { inspectRelease } from '../src/updater.mjs';
-const DIRS=['src','public','data','node_modules','runtime','scripts'];
+const DIRS=['src','public','data','node_modules','runtime','scripts','docs/screenshots'];
 const FILES=['package.json','package-lock.json','bootstrap.mjs','启动.cmd','回退版本.cmd','README.md','CHANGELOG.md','docs/验收记录.md'];
 export async function packageRelease(source,destination,{required=true}={}) {
   source=path.resolve(source);destination=path.resolve(destination);

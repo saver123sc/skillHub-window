@@ -84,8 +84,24 @@ function tab(name){
     n.classList.toggle('active',active);
     if(active)n.setAttribute('aria-current','page');else n.removeAttribute('aria-current');
   });
+  window.scrollTo(0,0);
 }
 document.querySelectorAll('nav button').forEach(n=>n.addEventListener('click',()=>tab(n.dataset.tab)));
+document.querySelectorAll('[data-example]').forEach(button=>button.addEventListener('click',()=>{
+  const query=$('query');
+  query.value=button.dataset.example;
+  query.focus();
+}));
+$('configure-ai').addEventListener('click',()=>{tab('settings');$('ai-url').focus();});
+$('browse-local').addEventListener('click',()=>{
+  $('search').value='';
+  $('catalog-host').value='';
+  $('catalog-kind').value='';
+  $('catalog-origin').value='local';
+  renderCatalog();
+  tab('catalog');
+  $('search').focus();
+});
 function cleanTask(raw){return String(raw||'').replace(/\s+/g,' ').trim().slice(0,120)||'这里填写你的具体任务';}
 function psArgument(text){return "'"+text.replaceAll("'","''")+"'";}
 function groupLabel(g){return GROUP_LABELS[g]||`${g} 套件`;}
@@ -182,12 +198,13 @@ async function confirmDeleteGroup(host,group,items){
   return true;
 }
 function itemCard(item,reasons=[],isCatalog=false,rawQuery='',rank=null,score=null){
-  const card=el('article',undefined,isCatalog?'item':'card');
+  const card=el('article',undefined,isCatalog?'item':'card recommendation-card');
   if(isCatalog){const box=el('input');box.type='checkbox';box.setAttribute('aria-label','选择 '+item.name);box.checked=selected.has(item.id);box.disabled=!item.transferable;box.addEventListener('change',()=>{if(box.checked)selected.add(item.id);else selected.delete(item.id);updateSelection();});card.append(box);}
   const content=el('div');content.append(el('h3',item.name));
   const tags=el('p');
   if(rank!==null&&score!==null)tags.append(scoreBadge(rank,score));
-  tags.append(el('span',HOSTS[item.host]||item.host,'tag'),el('span',KINDS[item.kind]||item.kind||'技能','tag'),el('span',STATUS[item.status]||item.status,'tag warning'));
+  tags.append(el('span',HOSTS[item.host]||item.host,'tag'),el('span',KINDS[item.kind]||item.kind||'技能','tag'));
+  if(item.status!==item.kind)tags.append(el('span',STATUS[item.status]||item.status,'tag warning'));
   content.append(tags);
   content.append(el('p',item.zh||item.description||'暂无说明'));
   if(!item.zh&&['skill','reference'].includes(item.kind))content.append(el('span','待汉化','tag warning'));
@@ -202,7 +219,6 @@ function itemCard(item,reasons=[],isCatalog=false,rawQuery='',rank=null,score=nu
   details.append(el('summary','来源、调用示例与编辑'));
   if(item.path)details.append(el('p',item.path,'path'));
   if(item.zh&&item.description&&item.zh!==item.description)details.append(el('p',item.description,'muted'));
-  if(!isCatalog)details.open=true;
   const usage=buildUsage(item,rawQuery);
   const usageBox=el('div',undefined,'usage-box');
   usageBox.append(el('p',usage.title,'usage-title'),el('p',usage.step,'usage-step'));
@@ -218,7 +234,9 @@ function itemCard(item,reasons=[],isCatalog=false,rawQuery='',rank=null,score=nu
   }
   details.append(usageBox);
   const editorMount=el('div',undefined,'translation-editor-mount');editorMount.hidden=true;details.append(editorMount);
-  const copy=el('button','仅复制调用名','secondary');copy.type='button';copy.addEventListener('click',()=>copyText(item.invocation||item.name,'调用名'));controls.append(copy);
+  const copy=el('button','复制调用名','secondary');copy.type='button';copy.addEventListener('click',()=>copyText(item.invocation||item.name,'调用名'));
+  if(isCatalog)controls.append(copy);
+  else {copy.classList.add('copy-invocation');content.append(copy);}
   if(item.kind==='skill'||item.kind==='reference'){const edit=el('button','编辑中文说明','secondary');edit.type='button';edit.addEventListener('click',()=>{if(!editorMount.hidden){editorMount.replaceChildren();editorMount.hidden=true;status('已收起中文说明编辑器');return;}showTranslationEditor(item,editorMount,item.zh||'');status('已打开中文说明编辑器');});controls.append(edit);
     const translate=el('button','AI 辅助翻译','secondary');translate.type='button';translate.addEventListener('click',async()=>{
       if(!state?.ai?.configured){status('请先在「设置与更新」配置 AI，再点击翻译。',true);return;}
@@ -432,19 +450,31 @@ async function load({scanSettings=!state,aiSettings=!state}={}){
   renderCatalog();renderManage();
   $('app-version').textContent=`v${state.version}`;
   const local=state.catalog.items.filter(i=>i.status!=='reference').length;
-  $('scan-summary').textContent=`本机扫描 ${new Date(state.catalog.scannedAt).toLocaleString('zh-CN')} · 本机 ${local} 条 · 索引 ${state.catalog.items.length-local} 条`;
+  const references=state.catalog.items.length-local;
+  $('total-local').textContent=local.toLocaleString('zh-CN');
+  $('total-reference').textContent=references.toLocaleString('zh-CN');
+  $('total-transferable').textContent=state.catalog.items.filter(i=>i.transferable).length.toLocaleString('zh-CN');
+  $('browse-local').disabled=false;
+  $('configure-ai').hidden=!!state.ai?.configured;
+  $('scan-summary').textContent=`本机扫描 ${new Date(state.catalog.scannedAt).toLocaleString('zh-CN')} · 本机 ${local} 条 · 索引 ${references} 条`;
 }
 action('refresh',async()=>{
   $('scan-summary').textContent='正在重新扫描…';
   try{if(csrf)await api('scan',{});await load();}
   catch(e){$('scan-summary').textContent='扫描失败，可重试或检查运行终端';throw e;}
 },'本机清单已更新');
+function showResultCount(text){
+  const count=$('recommend-count');
+  count.textContent=text;
+  count.hidden=false;
+}
 action('recommend-run',async()=>{
   const rawQuery=$('query').value;
   if(!rawQuery.trim()){$('query').focus();throw new Error('请先描述你要完成的任务');}
   const r=await api('recommend',{query:rawQuery,host:$('filter-host').value,installedOnly:$('installed-only').checked});
   const list=$('recommend-results');list.replaceChildren();
   const sorted=[...(r.results||[])].sort((a,b)=>(b.score||b.rating||0)-(a.score||a.rating||0));
+  showResultCount(`离线推荐 · ${sorted.length} 项`);
   sorted.forEach((x,idx)=>list.append(itemCard(x.item,x.reasons,false,rawQuery,idx+1,x.score??x.rating??70)));
   if(!sorted.length)list.append(el('div','没有足够相关的条目。请描述具体技术、数据或任务，或在清单页浏览。','empty'));
   status('离线推荐（已按推荐评分从高到低排序）· 输入未上传');
@@ -513,6 +543,7 @@ action('ai-recommend',async()=>{
       localSorted.forEach((x,idx)=>list.append(itemCard(x.item,x.reasons||[x.reason||'本地匹配'],false,rawQuery,idx+1,x.score??80)));
     }
     const webSorted=[...(r.webResults||[])].sort((a,b)=>(b.score||0)-(a.score||0));
+    showResultCount(r.mode==='ai'?`AI 分析 · 本地 ${localSorted.length} 项 · GitHub ${webSorted.length} 项`:`离线推荐 · ${localSorted.length} 项`);
     if(webSorted.length){
       list.append(el('p','GitHub 热门开源技能（需求相关度 + Stars 热度综合排序）','web-section-title'));
       webSorted.forEach((w,idx)=>list.append(webPluginCard(w,idx+1)));

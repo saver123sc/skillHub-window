@@ -38,7 +38,7 @@ function call(method,params={},sessionId){return new Promise((resolve,reject)=>{
 const exited=new Promise(resolve=>{chrome.once('close',resolve);chrome.once('error',resolve);});
 try{
   const {targetId}=await call('Target.createTarget',{url:'about:blank'});const {sessionId}=await call('Target.attachToTarget',{targetId,flatten:true});
-  const run=async expression=>{const out=await call('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true},sessionId);if(out.exceptionDetails)throw Error(out.exceptionDetails.text);return out.result.value;};
+  const run=async expression=>{const out=await call('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true},sessionId);if(out.exceptionDetails)throw Error(out.exceptionDetails.exception?.description||out.exceptionDetails.text);return out.result.value;};
   async function until(expression){const deadline=Date.now()+15000;while(Date.now()<deadline){try{if(await run(expression))return;}catch{}await new Promise(r=>setTimeout(r,75));}throw Error('浏览器断言超时：'+expression);}
   await call('Page.enable',{},sessionId);await call('Runtime.enable',{},sessionId);
   await call('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]},sessionId);
@@ -66,7 +66,11 @@ try{
     assert.equal(await run('document.querySelector("nav [aria-current=page]").dataset.tab'),name);
   };
   const fill=(id,value,event='input')=>run(`{const n=document.getElementById(${JSON.stringify(id)});n.value=${JSON.stringify(value)};n.dispatchEvent(new Event(${JSON.stringify(event)}));true}`);
-  const clickAccept=()=>click('dialog .dialog-actions button:last-child');
+  const clickAccept=async()=>{
+    await until('!!document.querySelector("dialog[open] .dialog-actions button:last-child")');
+    await click('dialog[open] .dialog-actions button:last-child');
+  };
+  const readyToApply='!document.querySelector("#apply-plan").hidden&&!document.querySelector("#apply-plan").disabled';
   async function capture(name){
     if(!evidence)return;
     await fs.mkdir(evidence,{recursive:true});
@@ -76,11 +80,29 @@ try{
   }
   await call('Emulation.setDeviceMetricsOverride',{width:1440,height:900,deviceScaleFactor:1,mobile:false},sessionId);
   await capture('recommend-desktop');
+  await call('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:false},sessionId);
+  await capture('recommend-mobile');
+  await call('Emulation.setDeviceMetricsOverride',{width:1440,height:900,deviceScaleFactor:1,mobile:false},sessionId);
+  assert.equal(await run('document.querySelector("#total-local").textContent'),'2');
+  await click('#browse-local');
+  assert.equal(await run('document.querySelector("nav [aria-current=page]").dataset.tab'),'catalog');
+  assert.equal(await run('document.querySelector("#catalog-origin").value'),'local');
+  await tab('recommend');
+  await click('#configure-ai');
+  assert.equal(await run('document.activeElement.id'),'ai-url');
+  await tab('recommend');
+  await click('[data-example]');
+  assert.match(await run('document.querySelector("#query").value'),/Vue/);
+  await fill('query','');
   await click('#recommend-run');
   await until('document.querySelector("#status").textContent.includes("请先描述")');
   await run('document.querySelector("#query").value="Vue重构";document.querySelector("#recommend-run").click();true');
   await until('document.querySelectorAll("#recommend-results article").length>0');
   const recommendations=await run('document.querySelectorAll("#recommend-results article").length');
+  assert.match(await run('document.querySelector("#recommend-count").textContent'),new RegExp(`${recommendations} 项`));
+  assert.equal(await run('document.querySelector("#recommend-results article details").open'),false);
+  await run('document.querySelector(".toast-close")?.click();document.querySelector("#recommend-count").scrollIntoView();true');
+  await capture('results-desktop');
   await tab('catalog');
   await fill('search','fixture-no-catalog-match');
   await until('document.querySelector("#catalog-list .empty")?.textContent.includes("没有匹配条目")');
@@ -113,13 +135,13 @@ try{
   await fill('target-host','codex');
   await fill('target-workspace',workspace);
   await click('#local-sync');
-  await until('!document.querySelector("#apply-plan").hidden');
+  await until(readyToApply);
   await capture('migration-desktop');
   await fill('target-host','agy');
   assert.equal(await run('document.querySelector("#apply-plan").hidden'),true);
   await fill('target-host','codex');
   await click('#local-sync');
-  await until('!document.querySelector("#apply-plan").hidden');
+  await until(readyToApply);
   await click('#apply-plan');
   await clickAccept();
   await until('document.querySelector("#plan").textContent.includes("已应用 1 项")');
@@ -136,7 +158,7 @@ try{
   await fill('connector-name','browser-fixture');
   await fill('connector-command','https://example.com/mcp');
   await click('#connector-plan');
-  await until('!document.querySelector("#apply-plan").hidden');
+  await until(readyToApply);
   await click('#apply-plan');
   await clickAccept();
   await until('document.querySelector("#plan").textContent.includes("已应用 1 项")');
@@ -173,7 +195,7 @@ try{
   for(const name of ['recommend','catalog','migration','manage','settings']){
     await tab(name);
     assert.ok(await run('document.documentElement.scrollWidth<=window.innerWidth'),`${name} 窄屏不应整页横向溢出`);
-    if(name==='recommend'||name==='migration'){
+    if(name==='migration'){
       await run('document.querySelector(".toast-close")?.click();window.scrollTo(0,0);true');
       await capture(name+'-mobile');
     }

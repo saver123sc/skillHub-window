@@ -41,6 +41,11 @@
           <div class="compose">
             <label for="query">需求描述</label>
             <textarea id="query" rows="4" maxlength="12000" placeholder="例如：重构 Vue 页面，检查组件渲染和交互是否正常"></textarea>
+            <div class="examples" role="group" aria-label="填入需求示例">
+              <button type="button" class="secondary" data-example="重构 Vue 页面并检查组件交互">Vue 页面重构</button>
+              <button type="button" class="secondary" data-example="为核心业务逻辑补充单元测试">补充单元测试</button>
+              <button type="button" class="secondary" data-example="核对 ERA5 风向并检查测风塔缺测">核对 ERA5 风向</button>
+            </div>
             <div class="row recommend-filters">
               <label>目标客户端<select id="filter-host"><option value="">全部</option><option value="claude">Claude Code</option><option value="codex">Codex</option><option value="agy">Antigravity</option></select></label>
               <label class="check"><input id="installed-only" type="checkbox">仅看本机已发现</label>
@@ -49,24 +54,24 @@
             <div class="row recommend-actions">
               <button id="recommend-run">离线推荐</button>
               <button id="ai-recommend" class="secondary">AI 分析 ↗</button>
+              <button id="configure-ai" class="text-button" type="button" hidden>配置 AI</button>
             </div>
           </div>
-          <aside class="recommend-aside" aria-label="使用方式">
-            <h3>如何选择</h3>
-            <dl>
-              <dt>离线推荐</dt>
-              <dd>在本机清单和说明索引中按关键词匹配。</dd>
-              <dt>AI 分析</dt>
-              <dd>确认发送内容后，用已配置模型筛选候选。</dd>
-              <dt>GitHub 开源检索</dt>
-              <dd>开启后，AI 分析同时检索公开仓库。</dd>
+          <aside class="recommend-aside" aria-labelledby="inventory-title">
+            <h3 id="inventory-title">能力概览</h3>
+            <dl class="inventory">
+              <div><dt>本机已发现</dt><dd id="total-local">—</dd></div>
+              <div><dt>可迁移</dt><dd id="total-transferable">—</dd></div>
+              <div><dt>说明索引</dt><dd id="total-reference">—</dd></div>
             </dl>
+            <button id="browse-local" type="button" class="secondary" disabled>查看本机清单</button>
           </aside>
         </div>
         <div id="ai-stream-box" class="stream-box" hidden>
           <div class="stream-head"><span id="ai-stream-stage" class="stream-badge">准备发送…</span><span id="ai-stream-meta" class="muted"></span><button id="ai-stream-cancel" class="secondary" type="button">取消</button></div>
           <pre id="ai-stream-output" class="stream-out"></pre>
         </div>
+        <p id="recommend-count" class="result-count" role="status" hidden></p>
         <div id="recommend-results" class="cards"></div>
       </section>
 
