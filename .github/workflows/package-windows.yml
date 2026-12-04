@@ -1,0 +1,101 @@
+name: 打包 Windows 便携版
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: 测试并打包 Windows x64
+    runs-on: windows-2022
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: 检出源码
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: 读取锁定的运行时版本
+        id: runtime
+        run: |
+          $runtime = Get-Content -Raw -LiteralPath 'runtime/provenance.json' | ConvertFrom-Json
+          if ($runtime.version -notmatch '^v\d+\.\d+\.\d+$' -or
+              $runtime.sha256 -notmatch '^[0-9a-f]{64}$') {
+            throw '运行时版本或 SHA-256 格式不正确'
+          }
+          "version=$($runtime.version.Substring(1))" >> $env:GITHUB_OUTPUT
+
+      - name: 安装构建用 Node.js
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: ${{ steps.runtime.outputs.version }}
+          cache: npm
+
+      - name: 下载并校验便携运行时
+        run: |
+          $runtime = Get-Content -Raw -LiteralPath 'runtime/provenance.json' | ConvertFrom-Json
+          $expectedUrl = "https://nodejs.org/dist/$($runtime.version)/win-x64/node.exe"
+          if ($runtime.url -cne $expectedUrl) {
+            throw '运行时下载地址与锁定版本不一致'
+          }
+          $ProgressPreference = 'SilentlyContinue'
+          Invoke-WebRequest -Uri $expectedUrl -OutFile 'runtime/node.exe'
+          if ((Get-FileHash -LiteralPath 'runtime/node.exe' -Algorithm SHA256).Hash -ne $runtime.sha256) {
+            throw 'Node.js Windows x64 运行时与仓库记录的 SHA-256 不匹配'
+          }
+
+      - name: 安装锁定依赖
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
+      - name: 执行测试
+        run: npm test
+
+      - name: 打包并验证 ZIP
+        id: archive
+        run: |
+          $version = (Get-Content -Raw -LiteralPath 'package.json' | ConvertFrom-Json).version
+          $name = "SkillHub-Windows-$version-win-x64"
+          $portable = Join-Path $env:RUNNER_TEMP $name
+          $zip = "$portable.zip"
+          $extracted = Join-Path $env:RUNNER_TEMP "skillhub-extracted-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
+          $node = Join-Path $PWD 'runtime/node.exe'
+
+          & $node scripts/package.mjs $portable
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          [IO.Compression.ZipFile]::CreateFromDirectory($portable, $zip, 'Optimal', $true)
+          [IO.Compression.ZipFile]::ExtractToDirectory($zip, $extracted)
+
+          $built = Join-Path $extracted $name
+          & (Join-Path $built 'runtime/node.exe') (Join-Path $built 'scripts/smoke.mjs') $built
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          "path=$zip" >> $env:GITHUB_OUTPUT
+          "file=$name.zip" >> $env:GITHUB_OUTPUT
+          "sha256=$((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant())" >> $env:GITHUB_OUTPUT
+
+      - name: 上传便携 ZIP
+        id: upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          path: ${{ steps.archive.outputs.path }}
+          archive: false
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: 写入下载链接和校验值
+        env:
+          PACKAGE_NAME: ${{ steps.archive.outputs.file }}
+          PACKAGE_URL: ${{ steps.upload.outputs.artifact-url }}
+          PACKAGE_SHA256: ${{ steps.archive.outputs.sha256 }}
+        run: |
+          "### Windows x64 便携版" >> $env:GITHUB_STEP_SUMMARY
+          "[$env:PACKAGE_NAME]($env:PACKAGE_URL)" >> $env:GITHUB_STEP_SUMMARY
+          "" >> $env:GITHUB_STEP_SUMMARY
+          "SHA-256: $env:PACKAGE_SHA256" >> $env:GITHUB_STEP_SUMMARY

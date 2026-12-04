@@ -74,6 +74,10 @@ Key 默认保留在当前进程内存，可选择在当前浏览器保存 30 天
 
 ## 开发与重复发布
 
+GitHub 的 `main` 分支收到更新时会自动打包。也可在 **Actions → 打包 Windows 便携版 → Run workflow** 手动触发。
+
+通过测试、打包和解压后启动检查后，在本次运行的 **Artifacts** 里下载 `SkillHub-Windows-版本-win-x64.zip`。运行摘要提供下载链接和 ZIP 的 SHA-256。产物保留 30 天。解压整个目录后，双击 `启动.cmd`。
+
 源码位于独立 SkillHub-Windows 目录，不改中广核前后端业务工程，不自动 Git 提交或推送。
 
 在源码目录运行：
