@@ -158,6 +158,22 @@
           <button id="save-settings">保存并扫描</button>
         </div>
         <div class="section-block">
+          <h3>软件更新后恢复中文</h3>
+          <p class="muted">更新软件或插件后，先扫描，再应用与新版原文匹配的译文。</p>
+          <div class="row">
+            <label>恢复范围<select id="localization-scope"><option value="all">全部可恢复项目</option><option value="codex">Codex</option><option value="agy">Antigravity</option><option value="shared">两端共享技能</option></select></label>
+            <button type="button" id="localization-preview" class="secondary">扫描并预览汉化</button>
+          </div>
+          <div id="localization-result" aria-live="polite"></div>
+          <details>
+            <summary>查看客户端内置功能和 MCP 用途</summary>
+            <ul>
+              <li>Antigravity Plan 用于制定实施步骤，Goal 用于管理持续目标，Browser 用于在浏览器中查看和操作网页。这些应用内置项的说明由客户端提供。</li>
+              <li>Claude Desktop 的 MCP 用途可在这里查阅。magpie-memory 用于跨会话查找和保存本机记忆。此功能可恢复 Codex 的 MCP 用途注释。</li>
+            </ul>
+          </details>
+        </div>
+        <div class="section-block">
           <h3>可选 AI</h3>
           <p id="ai-saved-hint" class="notice">AI 尚未配置。离线推荐可以直接使用。</p>
           <div class="row field-grid">

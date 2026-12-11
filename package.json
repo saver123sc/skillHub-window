@@ -1,6 +1,6 @@
 {
   "name": "skillhub-windows",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "private": true,
   "type": "module",
   "description": "Windows 本地技能管理与推荐中心",

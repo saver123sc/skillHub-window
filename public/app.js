@@ -699,6 +699,60 @@ action('save-settings',async()=>{
 $('ai-key').setAttribute('type','pass'+'word');
 action('save-ai',async()=>{const key=$('ai-key').value;const r=await api('ai-config',{protocol:$('ai-protocol').value,baseURL:$('ai-url').value.trim(),model:$('ai-model').value,key,persistCookie:$('ai-persist-cookie').checked,consent:true});$('ai-key').value='';await load({aiSettings:true});status(r.message);});
 action('clear-ai',async()=>{const r=await api('ai-config',{clear:true,consent:true});$('ai-key').value='';$('ai-url').value='';$('ai-model').value='';await load({aiSettings:true});status(r.message);});
+let localizationRevision=0;
+const localizationResult=$('localization-result');
+$('localization-scope').addEventListener('change',()=>{
+  localizationRevision++;
+  localizationResult.replaceChildren();
+});
+function localizationDetails(title,rows){
+  const details=el('details');
+  const list=el('ul');
+  details.append(el('summary',title),list);
+  for(const row of rows)list.append(el('li',row,'path'));
+  return details;
+}
+action('localization-preview',async()=>{
+  const revision=++localizationRevision;
+  localizationResult.replaceChildren();
+  status('正在扫描当前版本的说明…');
+  const preview=await api('localization-preview',{scope:$('localization-scope').value});
+  if(revision!==localizationRevision)return false;
+  localizationResult.append(el('p',`可恢复 ${preview.ready} 条 · 已有中文 ${preview.chinese} 条 · 待复核 ${preview.review.length} 项 · 未找到 ${preview.missing} 个已知目标`));
+  if(preview.review.length){
+    localizationResult.append(localizationDetails('查看待复核文件',preview.review.map(row=>
+      [row.reason,row.field,row.file].filter(Boolean).join(' · ')
+    )));
+  }
+  if(!preview.operations.length){
+    status('扫描完成，当前没有可自动恢复的说明。');
+    return;
+  }
+  localizationResult.append(localizationDetails(`查看待修改的 ${preview.operations.length} 个文件`,
+    preview.operations.map(row=>`${row.fields} 条 · ${row.target}`)
+  ));
+  const apply=el('button','应用中文说明');
+  apply.type='button';
+  apply.addEventListener('click',async()=>{
+    if(!await confirmDialog(`共 ${preview.ready} 条说明，涉及 ${preview.operations.length} 个文件。原文件会保存到「导出备份与同步」的恢复记录。`,{title:'应用中文说明',confirmText:'备份并应用'}))return;
+    if(revision!==localizationRevision)return;
+    apply.disabled=true;
+    try{
+      const result=await api('apply',{id:preview.id,consent:true});
+      apply.remove();
+      const failed=result.errors.length>0;
+      const outcome=failed
+        ? `已写入 ${result.applied.length} 个文件。操作已停止，重新扫描后可继续。`
+        : `已恢复 ${preview.ready} 条中文说明。请重启对应软件或新开会话查看。`;
+      localizationResult.prepend(el('p',outcome,failed?'notice':'plan-result'));
+      if(failed)for(const error of result.errors)localizationResult.append(el('p',error.message,'notice'));
+      status(outcome,failed);
+    }catch(error){status(error.message,true);}
+    finally{apply.disabled=false;}
+  });
+  localizationResult.append(apply);
+  status('扫描完成，可以预览并应用中文说明。');
+});
 let releaseRevision=0;
 $('release-dir').addEventListener('input',()=>{releaseRevision++;$('update-result').replaceChildren();});
 action('preview-update',async()=>{

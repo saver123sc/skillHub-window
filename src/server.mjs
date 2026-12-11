@@ -7,6 +7,7 @@ import { recommend } from './recommend.mjs';
 import { analyzeCandidates, endpoint, refineQuery, searchGithubPlugins, translateDescription } from './ai.mjs';
 import { applyPlan, deleteGroup, deleteItem, exportBundle, groupOf, installGithubPlugin, planMigration, validateBundle, connectorPlan } from './migration.mjs';
 import { inspectRelease, stageRelease, versionTuple } from './updater.mjs';
+import { planLocalization } from './localization.mjs';
 import { assertInside, containsSecret, fail, plain, readBounded, requireConsent, safeText } from './security.mjs';
 const nonce=()=>randomBytes(32).toString('hex');
 const equal=(a,b)=>typeof a==='string'&&typeof b==='string'&&a.length===b.length&&timingSafeEqual(Buffer.from(a),Buffer.from(b));
@@ -81,6 +82,10 @@ export async function createApp({store,home,root,versions:providedVersions,seed:
         }
         case '/api/export':{const c=await ensureScan();const bundle=await exportBundle(c.items,b.ids,b.consent,{skipUnavailable:b.skipUnavailable===true});return send(200,bundle);}
         case '/api/import':{validateBundle(b.bundle);const p=await planMigration(b.bundle,b.host,{home,versions,workspace:selectedWorkspace(b.workspace,settings)});return send(200,keepPlan(p));}
+        case '/api/localization-preview': {
+          const {plan,report}=await planLocalization({home,scope:b.scope});
+          return send(200,{...keepPlan(plan),...report});
+        }
         case '/api/connector-plan':{const p=await connectorPlan(b.host,b.name,b.definition,{home,versions,workspace:selectedWorkspace(b.workspace,settings)});return send(200,keepPlan(p));}
         case '/api/apply':{const p=plans.get(b.id);if(!p)fail('PLAN','计划已失效，请重新预览');const result=await applyPlan(p,b.consent,store);plans.delete(b.id);invalidateCatalog();return send(200,result);}
         case '/api/backups':{const entries=await store.read('journal',[]);return send(200,{entries:entries.map(({id,file,state,createdAt})=>({id,file,state,createdAt}))});}
@@ -205,4 +210,4 @@ function enrichAiResult(result,allItems,rows,web) {
   return {...result,results:local,webResults,webWarning:web?.warning||'',webDuplicates:web?.duplicates||0};
 }
 function selectedWorkspace(p,settings){if(!p)return null;if(!settings.workspaces?.includes(p))fail('PATH','工作区未列入扫描范围');return p;}
-export function planView(plan){return {id:plan.id,host:plan.host,workspace:plan.workspace,operations:plan.operations.map(({target,hash,expectedHash})=>({target,hash,action:expectedHash===null?'新建':'备份后修改'})),conflicts:plan.conflicts,blocked:plan.blocked,pending:plan.pending};}
+export function planView(plan){return {id:plan.id,host:plan.host,workspace:plan.workspace,operations:plan.operations.map(({target,hash,expectedHash,fields})=>({target,hash,action:expectedHash===null?'新建':'备份后修改',fields})),conflicts:plan.conflicts,blocked:plan.blocked,pending:plan.pending};}
