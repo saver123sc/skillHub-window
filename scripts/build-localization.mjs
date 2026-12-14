@@ -17,9 +17,10 @@ const files = {};
 
 function relative(input) {
   const value = input.replaceAll('\\', '/');
-  const start = value.search(/(?:^|\/)\.(?:agents|codex|gemini)(?=\/)/u);
+  const start = value.search(/(?:^|\/)\.(?:agents|claude|codex|gemini)(?=\/)/u);
   if (start < 0) return null;
   return safeRelative(value.slice(start).replace(/^\//u, ''))
+    .replace(/^(\.claude\/plugins\/cache\/[^/]+\/[^/]+)\/[^/]+\//u, '$1/@version/')
     .replace(/^(\.codex\/plugins\/cache\/[^/]+\/[^/]+)\/[^/]+\//u, '$1/@version/');
 }
 function add(file, field, original, zh, hook) {

@@ -9,8 +9,33 @@ import { parse as yaml } from 'yaml';
 import { clientRoots, connectorTemplate, HOSTS, readConnectorConfig } from './adapters.mjs';
 import { assertInside, containsSecret, exists, fail, idFor, plain, readBounded, sha256, safeText } from './security.mjs';
 const exec=promisify(execFile);
-export const SUPPORTED={claude:['2.1.335'],codex:['0.172.0','0.173.0'],agy:['1.5.12','1.5.17']};
+export const SUPPORTED={claude:['2.1.335','2.1.346'],codex:['0.172.0','0.173.0','0.177.4'],agy:['1.5.12','1.5.17','1.5.30']};
 export const SKILL_REPOSITORY_FILE='.skillhub-repository.json';
+const HOOK_EVENT_PURPOSE=Object.freeze({
+  SessionStart:'会话启动或恢复时触发。',UserPromptSubmit:'用户提交提示词后、模型处理前触发。',Stop:'助手完成当前轮次时触发。',StopFailure:'助手当前轮次因错误无法正常完成时触发。',
+  SubagentStart:'子代理启动时触发。',SubagentStop:'子代理结束时触发。',TeammateIdle:'团队成员进入空闲等待状态时触发。',PreToolUse:'工具调用开始前触发。',PostToolUse:'工具调用成功后触发。',
+  PostToolUseFailure:'工具调用失败后触发。',PermissionRequest:'工具需要权限审批时触发。',PostCompact:'上下文压缩完成后触发。',PreCompact:'上下文压缩开始前触发。',
+  Elicitation:'MCP 服务请求用户补充信息时触发。',ElicitationResult:'用户提交 MCP 补充信息后触发。',SessionEnd:'会话结束时触发。',PostToolBatch:'一组工具调用完成后触发。'
+});
+const MCP_PURPOSE=Object.freeze({
+  'chrome-devtools':'通过 Chrome DevTools 检查和调试浏览器页面，支持页面交互、DOM 与运行状态检查。',
+  codex_app:'Codex 桌面应用集成入口；当前配置已停用。',
+  cua_repl:'持久 JavaScript 交互环境，可调用计算机使用能力并在多步操作间保留状态。',
+  fast:'agy-fast 工具集，提供代码搜索、代码切片和研发检查等能力。',
+  'magpie-memory':'持久化智能体记忆服务，用于保存和检索跨会话上下文。',
+  'agy-fast':'agy-fast 工具集，提供代码搜索、代码切片和研发检查等能力。',
+  'cua-driver':'桌面与应用操作服务，支持读取窗口状态、点击、输入和其他 UI 操作。',
+  node_repl:'持久 Node.js 交互环境，适合运行短脚本和复用当前会话状态。',
+  codegraph:'代码知识图谱查询服务，可追踪符号、定义及调用关系。'
+});
+function hookPurpose(event,matchers,count,source) {
+  const purpose=HOOK_EVENT_PURPOSE[event]||'未识别的钩子事件；请保留原事件名，并核对对应客户端或插件文档确认触发时机。';
+  return `${purpose} 事件：${event}；匹配条件：${matchers}；规则数：${count}；来源：${source}。`;
+}
+function mcpPurpose(name,disabled) {
+  const purpose=MCP_PURPOSE[name]||`MCP 服务「${name}」：已发现配置，具体能力尚未识别。`;
+  return `${purpose} ${disabled?'当前已停用。':'配置已发现；'}尚未验证服务启动、连接或授权。迁移后需在目标机器重新配置并授权。`;
+}
 export function githubRepoKey(value) {
   const source=typeof value==='string'?value:value?.url;
   if(typeof source!=='string')return '';
@@ -71,7 +96,8 @@ export async function scanCatalog({home=os.homedir(),workspaces=[],extraRoots=[]
       if(!plain(definition))fail('PARSE','连接器定义不是对象');
       let preview=null;try{preview=connectorTemplate(definition);}catch{}
       const disabled=definition.enabled===false||definition.disabled===true;
-      items.push({id:idFor(host,file,name),kind:'connector',host,scope,source:'MCP',path:file,name,invocation:name,description:'MCP 连接器；迁移后需在目标机器重新配置和授权。',zh:'MCP 连接器（仅配置已发现，未启动或连接验证）',hash:sha256(Buffer.from(JSON.stringify(definition))),status:disabled?'disabled':'configured',license:'configuration',transferable:!!preview&&!disabled,definition,connectorPreview:preview});
+      const description=mcpPurpose(name,disabled);
+      items.push({id:idFor(host,file,name),kind:'connector',host,scope,source:'MCP',path:file,name,invocation:name,description,zh:description,hash:sha256(Buffer.from(JSON.stringify(definition))),status:disabled?'disabled':'configured',license:'configuration',transferable:!!preview&&!disabled,definition,connectorPreview:preview});
     }}catch(e){issue(file,e);}
   }
   async function scanHooks(file,host,scope,source,enabled=true,version='') {
@@ -90,7 +116,7 @@ export async function scanCatalog({home=os.homedir(),workspaces=[],extraRoots=[]
       if(!rules.length)continue;
       const matchers=[...new Set(rules.map(r=>typeof r?.matcher==='string'&&r.matcher?r.matcher:'*'))].slice(0,5).join(', ');
       const id=idFor('hook',host,source,file,event);if(seen.has(id))continue;seen.add(id);
-      const zh=`钩子（Hook）在 ${event} 阶段自动触发（匹配：${matchers}，共 ${rules.length} 条规则），无需手动调用；来源：${source}。`;
+      const zh=hookPurpose(event,matchers,rules.length,source);
       items.push({id,kind:'hook',host,scope,source,path:file,name:`${prefix}:${event}`,invocation:`自动触发 (${event})`,description:zh,zh,hash,version,status:enabled?'configured':'disabled',translationStatus:'translated',license:'configuration',transferable:false,enabled,hookEvent:event,hookMatchers:matchers,hookCount:rules.length});
     }
   }

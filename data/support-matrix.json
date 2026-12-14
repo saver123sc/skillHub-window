@@ -1,13 +1,48 @@
 {
   "schemaVersion": 1,
-  "toolVersion": "1.0.5",
+  "toolVersion": "1.0.6",
   "platform": "win32-x64",
-  "verificationDate": "2026-12-04",
-  "meaning": "下列版本在来源机器与本机只读探测过，配置解析和写入在脱敏临时目录测试过。不是目标机器客户端已加载、执行或授权的证明。未匹配的版本只读。",
+  "verificationDate": "2026-12-15",
+  "meaning": "以下版本已在本机实际探测；配置结构解析与写入按脱敏临时目录测试。版本命中只开放已列明的迁移操作，不证明客户端原生加载、执行、真实服务连接或授权。",
   "clients": [
-    {"host":"claude","name":"Claude Code","versions":["2.1.335"],"scan":"用户与显式工作区技能、已登记插件、commands、MCP JSONC","write":"独立技能资源；无凭证基础 MCP 定义","evidence":"本机版本探测 + 脱敏 fixture 测试","nativeLoadVerified":false},
-    {"host":"codex","name":"Codex","versions":["0.172.0","0.173.0"],"scan":".agents/skills、.codex/skills、已登记插件缓存、MCP TOML","write":"独立技能资源；追加 MCP table，不改写内联 table","evidence":"本机与来源机版本探测 + 脱敏 fixture 测试","nativeLoadVerified":false},
-    {"host":"agy","name":"Antigravity","versions":["1.5.12","1.5.17"],"scan":"共享技能、用户技能、插件目录、内置技能、MCP JSON","write":"独立技能资源；无凭证基础 MCP 定义","evidence":"本机与来源机版本探测 + 脱敏 fixture 测试","nativeLoadVerified":false}
+    {
+      "host": "claude",
+      "name": "Claude Code",
+      "versions": [
+        "2.1.335",
+        "2.1.346"
+      ],
+      "scan": "用户与显式工作区技能、已登记插件、commands、MCP JSONC",
+      "write": "独立技能资源；无凭证基础 MCP 定义",
+      "evidence": "本机版本探测 + 脱敏 fixture 测试",
+      "nativeLoadVerified": false
+    },
+    {
+      "host": "codex",
+      "name": "Codex",
+      "versions": [
+        "0.172.0",
+        "0.173.0",
+        "0.177.4"
+      ],
+      "scan": ".agents/skills、.codex/skills、已登记插件缓存、MCP TOML",
+      "write": "独立技能资源；追加 MCP table，不改写内联 table",
+      "evidence": "本机版本探测 + 脱敏 fixture 测试",
+      "nativeLoadVerified": false
+    },
+    {
+      "host": "agy",
+      "name": "Antigravity",
+      "versions": [
+        "1.5.12",
+        "1.5.17",
+        "1.5.30"
+      ],
+      "scan": "共享技能、用户技能、插件目录、内置技能、MCP JSON",
+      "write": "独立技能资源；无凭证基础 MCP 定义",
+      "evidence": "本机版本探测 + 脱敏 fixture 测试",
+      "nativeLoadVerified": false
+    }
   ],
   "limitations": [
     "迁移按客户端版本限制写入。恢复中文按已知文件结构及原文内容匹配，可在更新后预览。",

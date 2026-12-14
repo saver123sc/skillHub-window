@@ -285,5 +285,285 @@
       "original": "Sync documentation from source-of-truth files such as scripts, schemas, routes, and exports.",
       "zh": "根据脚本、数据结构、路由和导出等权威源文件同步文档。"
     }
+  ],
+  ".codex/skills/ui-ux-pro-max/SKILL.md": [
+    {
+      "field": "description",
+      "original": "UI/UX design intelligence for web, mobile, and desktop. This skill should be used when designing, building, reviewing, or fixing interfaces, including pages, components, design systems, accessibility, interaction, responsive layout, typography, color, charts, and stack-specific UI implementation. Searchable local data: 80 searchable styles (51 active), 194 product palettes and reasoning profiles, 74 font pairings, 141 UX guidelines, 105 icons, 20 GSAP presets, 25 chart types, and 23 stacks.",
+      "zh": "适用于 Web、移动端和桌面端的 UI/UX 设计、实现、审查与修复，涵盖页面、组件、设计系统、无障碍、交互、响应式布局、字体排版、配色、图表和不同技术栈的界面实现。本地可检索资料包含 80 种风格（51 种已启用）、194 套产品配色与设计推理方案、74 组字体搭配、141 条 UX 指南、105 个图标、20 组 GSAP 预设、25 类图表及 23 种技术栈。"
+    }
+  ],
+  ".codex/skills/impeccable/SKILL.md": [
+    {
+      "field": "description",
+      "original": "Use when the user wants to design, redesign, shape, critique, audit, polish, simplify, harden, animate, or otherwise improve a frontend interface: websites, landing pages, dashboards, product UI, components, forms, settings, onboarding, empty states, and native iOS or Android screens. Handles UX review, hierarchy, layout, typography, color, motion, UX copy, accessibility, responsive behavior, edge cases, and capturing or documenting design systems (DESIGN.md, tokens). Also for making bland UI bolder, loud UI quieter, or ambitious visual effects. Not for backend-only or non-UI tasks.",
+      "zh": "适用于设计、重设计、构思、评审、审计、精修、简化、加固、动画制作或其他前端界面改进，包括网站、落地页、仪表盘、产品 UI、组件、表单、设置、新手引导、空状态和原生 iOS/Android 界面。涵盖 UX 审查、信息层级、布局、字体排版、配色、动效、界面文案、无障碍、响应式行为、边界情况及设计系统记录（DESIGN.md、设计令牌）。也适用于让平淡界面更有表现力、让过度抢眼的界面更克制，或制作复杂视觉效果。不用于纯后端或非 UI 任务。"
+    }
+  ],
+  ".codex/skills/impeccable/agents/openai.yaml": [
+    {
+      "field": "short_description",
+      "original": "Use when the user wants to design, redesign, shape, critique, audit, polish, simplify,...",
+      "zh": "前端界面重设计、UX 审查、视觉精修与动效优化"
+    }
+  ],
+  ".codex/skills/interface-design/SKILL.md": [
+    {
+      "field": "description",
+      "original": "Craft-first interface design for dashboards, admin panels, SaaS apps, tools, settings pages, data interfaces, and interactive products. Use when designing, building, reviewing, auditing, or refining product UI where visual craft, layout hierarchy, tokens, states, visual direction, or design-system consistency matter. Not for marketing pages, landing pages, campaigns, or brand-only work.",
+      "zh": "适用于仪表盘、管理后台、SaaS 应用、工具、设置页、数据界面和交互产品的高质感 UI 设计、构建、审查与打磨，关注视觉细节、布局层级、设计令牌、交互状态、视觉方向和设计系统一致性。不用于营销页、落地页、推广活动或纯品牌设计。"
+    }
+  ],
+  ".codex/skills/interface-design/agents/openai.yaml": [
+    {
+      "field": "short_description",
+      "original": "Craft-first product UI guidance",
+      "zh": "仪表盘、管理后台与 SaaS 产品界面的设计和细节打磨"
+    }
+  ],
+  ".codex/skills/frontend-design/SKILL.md": [
+    {
+      "field": "description",
+      "original": "Guidance for distinctive, intentional visual design when building new UI or reshaping an existing one. Helps with aesthetic direction, typography, and making choices that don't read as templated defaults.",
+      "zh": "适用于新建 UI 或重塑现有界面时的视觉设计，关注鲜明且有意图的设计方向、字体排版和视觉选择，避免生成千篇一律的模板化界面。"
+    }
+  ],
+  ".gemini/config/skills/ui-ux-pro-max/SKILL.md": [
+    {
+      "field": "description",
+      "original": "UI/UX design intelligence for web, mobile, and desktop. This skill should be used when designing, building, reviewing, or fixing interfaces, including pages, components, design systems, accessibility, interaction, responsive layout, typography, color, charts, and stack-specific UI implementation. Searchable local data: 80 searchable styles (51 active), 194 product palettes and reasoning profiles, 74 font pairings, 141 UX guidelines, 105 icons, 20 GSAP presets, 25 chart types, and 23 stacks.",
+      "zh": "适用于 Web、移动端和桌面端的 UI/UX 设计、实现、审查与修复，涵盖页面、组件、设计系统、无障碍、交互、响应式布局、字体排版、配色、图表和不同技术栈的界面实现。本地可检索资料包含 80 种风格（51 种已启用）、194 套产品配色与设计推理方案、74 组字体搭配、141 条 UX 指南、105 个图标、20 组 GSAP 预设、25 类图表及 23 种技术栈。"
+    }
+  ],
+  ".gemini/config/skills/impeccable/SKILL.md": [
+    {
+      "field": "description",
+      "original": "Use when the user wants to design, redesign, shape, critique, audit, polish, simplify, harden, animate, or otherwise improve a frontend interface: websites, landing pages, dashboards, product UI, components, forms, settings, onboarding, empty states, and native iOS or Android screens. Handles UX review, hierarchy, layout, typography, color, motion, UX copy, accessibility, responsive behavior, edge cases, and capturing or documenting design systems (DESIGN.md, tokens). Also for making bland UI bolder, loud UI quieter, or ambitious visual effects. Not for backend-only or non-UI tasks.",
+      "zh": "适用于设计、重设计、构思、评审、审计、精修、简化、加固、动画制作或其他前端界面改进，包括网站、落地页、仪表盘、产品 UI、组件、表单、设置、新手引导、空状态和原生 iOS/Android 界面。涵盖 UX 审查、信息层级、布局、字体排版、配色、动效、界面文案、无障碍、响应式行为、边界情况及设计系统记录（DESIGN.md、设计令牌）。也适用于让平淡界面更有表现力、让过度抢眼的界面更克制，或制作复杂视觉效果。不用于纯后端或非 UI 任务。"
+    }
+  ],
+  ".gemini/config/skills/interface-design/SKILL.md": [
+    {
+      "field": "description",
+      "original": "Craft-first interface design for dashboards, admin panels, SaaS apps, tools, settings pages, data interfaces, and interactive products. Use when designing, building, reviewing, auditing, or refining product UI where visual craft, layout hierarchy, tokens, states, visual direction, or design-system consistency matter. Not for marketing pages, landing pages, campaigns, or brand-only work.",
+      "zh": "适用于仪表盘、管理后台、SaaS 应用、工具、设置页、数据界面和交互产品的高质感 UI 设计、构建、审查与打磨，关注视觉细节、布局层级、设计令牌、交互状态、视觉方向和设计系统一致性。不用于营销页、落地页、推广活动或纯品牌设计。"
+    }
+  ],
+  ".gemini/config/skills/interface-design/agents/openai.yaml": [
+    {
+      "field": "short_description",
+      "original": "Craft-first product UI guidance",
+      "zh": "仪表盘、管理后台与 SaaS 产品界面的设计和细节打磨"
+    }
+  ],
+  ".gemini/config/skills/frontend-design/SKILL.md": [
+    {
+      "field": "description",
+      "original": "Guidance for distinctive, intentional visual design when building new UI or reshaping an existing one. Helps with aesthetic direction, typography, and making choices that don't read as templated defaults.",
+      "zh": "适用于新建 UI 或重塑现有界面时的视觉设计，关注鲜明且有意图的设计方向、字体排版和视觉选择，避免生成千篇一律的模板化界面。"
+    }
+  ],
+  ".codex/skills/find-skills/SKILL.md": [
+    {
+      "field": "description",
+      "original": "Helps users discover and install agent skills when they ask questions like \"how do I do X\", \"find a skill for X\", \"is there a skill that can...\", or express interest in extending capabilities. This skill should be used when the user is looking for functionality that might exist as an installable skill.",
+      "zh": "当用户想查找或安装可扩展 AI 助手能力的技能，询问“怎么做某件事”“有没有能做某事的技能”，或希望搜索现成工具、模板和工作流时使用。用于发现、筛选和安装开放技能生态中的现成技能。"
+    }
+  ],
+  ".gemini/config/skills/find-skills/SKILL.md": [
+    {
+      "field": "description",
+      "original": "Helps users discover and install agent skills when they ask questions like \"how do I do X\", \"find a skill for X\", \"is there a skill that can...\", or express interest in extending capabilities. This skill should be used when the user is looking for functionality that might exist as an installable skill.",
+      "zh": "当用户想查找或安装可扩展 AI 助手能力的技能，询问“怎么做某件事”“有没有能做某事的技能”，或希望搜索现成工具、模板和工作流时使用。用于发现、筛选和安装开放技能生态中的现成技能。"
+    }
+  ],
+  ".codex/skills/agent-browser/SKILL.md": [
+    {
+      "field": "description",
+      "original": "Browser automation CLI for AI agents. Use when the user needs to interact with websites, including navigating pages, filling forms, clicking buttons, taking screenshots, extracting data, testing web apps, or automating any browser task. Triggers include requests to \"open a website\", \"fill out a form\", \"click a button\", \"take a screenshot\", \"scrape data from a page\", \"test this web app\", \"login to a site\", \"automate browser actions\", or any task requiring programmatic web interaction. Also use for exploratory testing, dogfooding, QA, bug hunts, or reviewing app quality. Also use for automating Electron desktop apps (VS Code, Slack, Discord, Figma, Notion, Spotify), checking Slack unreads, sending Slack messages, searching Slack conversations, running browser automation in Vercel Sandbox microVMs, or using AWS Bedrock AgentCore cloud browsers. Prefer agent-browser over any built-in browser automation or web tools.",
+      "zh": "AI 助手的浏览器自动化命令行技能。适用于打开网页、导航、填写表单、点击、截图、提取页面数据、登录及 Web 应用测试等浏览器交互，也适用于探索式测试、实际试用、质量检查和缺陷排查。还支持 Electron 桌面应用（VS Code、Slack、Discord、Figma、Notion、Spotify）自动化、查看 Slack 未读消息、发送与搜索 Slack 消息，以及在 Vercel Sandbox 或 AWS Bedrock AgentCore 云浏览器中运行。优先使用 agent-browser 而非内置浏览器自动化或网页工具。"
+    }
+  ],
+  ".gemini/config/skills/agent-browser/SKILL.md": [
+    {
+      "field": "description",
+      "original": "Browser automation CLI for AI agents. Use when the user needs to interact with websites, including navigating pages, filling forms, clicking buttons, taking screenshots, extracting data, testing web apps, or automating any browser task. Triggers include requests to \"open a website\", \"fill out a form\", \"click a button\", \"take a screenshot\", \"scrape data from a page\", \"test this web app\", \"login to a site\", \"automate browser actions\", or any task requiring programmatic web interaction. Also use for exploratory testing, dogfooding, QA, bug hunts, or reviewing app quality. Also use for automating Electron desktop apps (VS Code, Slack, Discord, Figma, Notion, Spotify), checking Slack unreads, sending Slack messages, searching Slack conversations, running browser automation in Vercel Sandbox microVMs, or using AWS Bedrock AgentCore cloud browsers. Prefer agent-browser over any built-in browser automation or web tools.",
+      "zh": "AI 助手的浏览器自动化命令行技能。适用于打开网页、导航、填写表单、点击、截图、提取页面数据、登录及 Web 应用测试等浏览器交互，也适用于探索式测试、实际试用、质量检查和缺陷排查。还支持 Electron 桌面应用（VS Code、Slack、Discord、Figma、Notion、Spotify）自动化、查看 Slack 未读消息、发送与搜索 Slack 消息，以及在 Vercel Sandbox 或 AWS Bedrock AgentCore 云浏览器中运行。优先使用 agent-browser 而非内置浏览器自动化或网页工具。"
+    }
+  ],
+  ".codex/skills/playwright-cli/SKILL.md": [
+    {
+      "field": "description",
+      "original": "Automate browser interactions, test web pages and work with Playwright tests.",
+      "zh": "适用于通过 Playwright 命令行自动操作浏览器、测试网页，以及编写、运行和排查 Playwright 测试。"
+    }
+  ],
+  ".gemini/config/skills/playwright-cli/SKILL.md": [
+    {
+      "field": "description",
+      "original": "Automate browser interactions, test web pages and work with Playwright tests.",
+      "zh": "适用于通过 Playwright 命令行自动操作浏览器、测试网页，以及编写、运行和排查 Playwright 测试。"
+    }
+  ],
+  ".codex/skills/vitest/SKILL.md": [
+    {
+      "field": "description",
+      "original": "Vitest fast unit testing framework powered by Vite with Jest-compatible API. Use when writing tests, mocking, configuring coverage, or working with test filtering and fixtures.",
+      "zh": "适用于使用 Vitest 编写单元测试、Mock 模拟、配置覆盖率、筛选测试和使用测试夹具；面向 Vite 项目，提供兼容 Jest 的快速测试指导。"
+    }
+  ],
+  ".gemini/config/skills/vitest/SKILL.md": [
+    {
+      "field": "description",
+      "original": "Vitest fast unit testing framework powered by Vite with Jest-compatible API. Use when writing tests, mocking, configuring coverage, or working with test filtering and fixtures.",
+      "zh": "适用于使用 Vitest 编写单元测试、Mock 模拟、配置覆盖率、筛选测试和使用测试夹具；面向 Vite 项目，提供兼容 Jest 的快速测试指导。"
+    }
+  ],
+  ".codex/skills/webapp-testing/SKILL.md": [
+    {
+      "field": "description",
+      "original": "Toolkit for interacting with and testing local web applications using Playwright. Supports verifying frontend functionality, debugging UI behavior, capturing browser screenshots, and viewing browser logs.",
+      "zh": "适用于使用 Playwright 操作和测试本地 Web 应用，包括验证前端功能、排查界面行为、截取浏览器画面和查看浏览器日志。"
+    }
+  ],
+  ".gemini/config/skills/webapp-testing/SKILL.md": [
+    {
+      "field": "description",
+      "original": "Toolkit for interacting with and testing local web applications using Playwright. Supports verifying frontend functionality, debugging UI behavior, capturing browser screenshots, and viewing browser logs.",
+      "zh": "适用于使用 Playwright 操作和测试本地 Web 应用，包括验证前端功能、排查界面行为、截取浏览器画面和查看浏览器日志。"
+    }
+  ],
+  ".codex/skills/property-based-testing/SKILL.md": [
+    {
+      "field": "description",
+      "original": "Writes, reviews, and debugs property-based tests — Hypothesis, fast-check, proptest, jqwik, rapid, and Echidna or Medusa for Solidity invariants. Use whenever tests should cover a whole input domain instead of a hand-picked list of examples: encode/decode and serialize/deserialize pairs, parsers, canonicalizers and normalizers, validators, numeric and Decimal types, comparators and sort order, data structures, and smart-contract state invariants. Also use when adding cases to an existing @given, fast-check, or proptest suite, when judging whether existing property tests assert anything real, and when a generator has shrunk a counterexample and you need to tell a wrong property from a genuine bug. Not for coverage-guided binary fuzzing (libFuzzer, AFL), mutation-testing campaigns, static analysis, benchmarking, or end-to-end UI tests.",
+      "zh": "适用于编写、审查和调试属性测试：使用 Hypothesis、fast-check、proptest、jqwik、rapid，以及验证 Solidity 不变量的 Echidna 或 Medusa。当测试需要覆盖整个输入域而不只是少量手写样例时使用，例如编解码和序列化往返、解析器、规范化、校验器、数值与 Decimal 类型、比较和排序、数据结构及智能合约状态不变量。也适用于扩充现有属性测试、检查断言是否真正有效，以及分析缩减后的反例，区分错误的属性与真实缺陷。不用于覆盖率引导的二进制模糊测试、变异测试、静态分析、性能基准或端到端 UI 测试。"
+    }
+  ],
+  ".codex/skills/property-based-testing/agents/openai.yaml": [
+    {
+      "field": "short_description",
+      "original": "Write and review tests built around properties and invariants",
+      "zh": "编写和审查基于属性与不变量的测试"
+    }
+  ],
+  ".gemini/config/skills/property-based-testing/SKILL.md": [
+    {
+      "field": "description",
+      "original": "Writes, reviews, and debugs property-based tests — Hypothesis, fast-check, proptest, jqwik, rapid, and Echidna or Medusa for Solidity invariants. Use whenever tests should cover a whole input domain instead of a hand-picked list of examples: encode/decode and serialize/deserialize pairs, parsers, canonicalizers and normalizers, validators, numeric and Decimal types, comparators and sort order, data structures, and smart-contract state invariants. Also use when adding cases to an existing @given, fast-check, or proptest suite, when judging whether existing property tests assert anything real, and when a generator has shrunk a counterexample and you need to tell a wrong property from a genuine bug. Not for coverage-guided binary fuzzing (libFuzzer, AFL), mutation-testing campaigns, static analysis, benchmarking, or end-to-end UI tests.",
+      "zh": "适用于编写、审查和调试属性测试：使用 Hypothesis、fast-check、proptest、jqwik、rapid，以及验证 Solidity 不变量的 Echidna 或 Medusa。当测试需要覆盖整个输入域而不只是少量手写样例时使用，例如编解码和序列化往返、解析器、规范化、校验器、数值与 Decimal 类型、比较和排序、数据结构及智能合约状态不变量。也适用于扩充现有属性测试、检查断言是否真正有效，以及分析缩减后的反例，区分错误的属性与真实缺陷。不用于覆盖率引导的二进制模糊测试、变异测试、静态分析、性能基准或端到端 UI 测试。"
+    }
+  ],
+  ".gemini/config/skills/property-based-testing/agents/openai.yaml": [
+    {
+      "field": "short_description",
+      "original": "Write and review tests built around properties and invariants",
+      "zh": "编写和审查基于属性与不变量的测试"
+    }
+  ],
+  ".codex/skills/vue-debug-guides/SKILL.md": [
+    {
+      "field": "description",
+      "original": "Vue 3 debugging and error handling for runtime errors, warnings, async failures, and SSR/hydration issues. Use when diagnosing or fixing Vue issues.",
+      "zh": "适用于诊断和修复 Vue 3 问题，包括运行时错误、警告、异步失败，以及服务端渲染（SSR）和水合异常；提供 Vue 响应式、组件通信、生命周期及错误处理的专项排查指南。"
+    }
+  ],
+  ".gemini/config/skills/vue-debug-guides/SKILL.md": [
+    {
+      "field": "description",
+      "original": "Vue 3 debugging and error handling for runtime errors, warnings, async failures, and SSR/hydration issues. Use when diagnosing or fixing Vue issues.",
+      "zh": "适用于诊断和修复 Vue 3 问题，包括运行时错误、警告、异步失败，以及服务端渲染（SSR）和水合异常；提供 Vue 响应式、组件通信、生命周期及错误处理的专项排查指南。"
+    }
+  ],
+  ".codex/skills/semgrep/SKILL.md": [
+    {
+      "field": "description",
+      "original": "Runs a Semgrep security scan over a codebase: detects languages, selects rulesets, presents the plan for explicit approval, then runs every approved ruleset through scripts/run-scans.sh, which batches the semgrep processes and writes scans.json, and merges the output to SARIF. Supports two scan modes, \"run all\" for full ruleset coverage and \"important only\" for security findings at medium-to-high confidence and impact. Uses Semgrep Pro for cross-file taint analysis when it is available. Use when asked to scan code for vulnerabilities, run a security audit with Semgrep, find bugs, or perform static analysis. For the same scan without the approval gate, use the /static-analysis:semgrep-scan workflow.",
+      "zh": "适用于使用 Semgrep 扫描代码漏洞、开展安全审计、查找缺陷或执行静态分析。支持识别语言、选择规则集，在用户明确批准扫描计划后批量执行规则并将结果合并为 SARIF；可选择完整扫描或仅报告中高置信度和影响的安全问题。有 Semgrep Pro 时支持跨文件污点分析。无需规则集审批的同类扫描另由 /static-analysis:semgrep-scan 工作流提供。"
+    }
+  ],
+  ".codex/skills/semgrep/agents/openai.yaml": [
+    {
+      "field": "short_description",
+      "original": "Scan code for security issues with Semgrep",
+      "zh": "使用 Semgrep 扫描代码中的安全问题"
+    }
+  ],
+  ".gemini/config/skills/semgrep/SKILL.md": [
+    {
+      "field": "description",
+      "original": "Runs a Semgrep security scan over a codebase: detects languages, selects rulesets, presents the plan for explicit approval, then runs every approved ruleset through scripts/run-scans.sh, which batches the semgrep processes and writes scans.json, and merges the output to SARIF. Supports two scan modes, \"run all\" for full ruleset coverage and \"important only\" for security findings at medium-to-high confidence and impact. Uses Semgrep Pro for cross-file taint analysis when it is available. Use when asked to scan code for vulnerabilities, run a security audit with Semgrep, find bugs, or perform static analysis. For the same scan without the approval gate, use the /static-analysis:semgrep-scan workflow.",
+      "zh": "适用于使用 Semgrep 扫描代码漏洞、开展安全审计、查找缺陷或执行静态分析。支持识别语言、选择规则集，在用户明确批准扫描计划后批量执行规则并将结果合并为 SARIF；可选择完整扫描或仅报告中高置信度和影响的安全问题。有 Semgrep Pro 时支持跨文件污点分析。无需规则集审批的同类扫描另由 /static-analysis:semgrep-scan 工作流提供。"
+    }
+  ],
+  ".gemini/config/skills/semgrep/agents/openai.yaml": [
+    {
+      "field": "short_description",
+      "original": "Scan code for security issues with Semgrep",
+      "zh": "使用 Semgrep 扫描代码中的安全问题"
+    }
+  ],
+  ".gemini/antigravity/builtin/skills/automation/SKILL.md": [
+    {
+      "field": "description",
+      "original": "Interactive guide to design, create, verify, and troubleshoot scheduled background automations. Use this skill when the user wants to create an automated or recurring scheduled task (e.g. \"summarize my emails every morning\", \"every Monday send me a to-do list\") or diagnose why an existing scheduled automation missed or failed to deliver. Also triggered by the /automation slash command.",
+      "zh": "用于引导用户设计、创建、验证和排查定时后台自动化任务。用户想创建自动或重复执行的定时任务（例如“每天早上总结邮件”“每周一发送待办清单”），或排查已有定时任务漏跑、投递失败时使用。也会由 /automation 斜杠命令触发。"
+    }
+  ],
+  ".codex/plugins/cache/superpowers-dev/superpowers/@version/.codex-plugin/plugin.json": [
+    {
+      "field": "interface.shortDescription",
+      "original": "Planning, TDD, and debugging",
+      "zh": "规划、测试驱动开发与调试"
+    }
+  ],
+  ".codex/plugins/cache/openai-bundled/codex-app-tools/@version/.codex-plugin/plugin.json": [
+    {
+      "field": "description",
+      "original": "Provides Codex desktop app tools.",
+      "zh": "提供 Codex 桌面应用的专用工具。"
+    }
+  ],
+  ".codex/plugins/cache/ponytail/ponytail/@version/skills/ponytail-task-to-pr/SKILL.md": [
+    {
+      "field": "description",
+      "original": "Turns a task into a GitHub PR, then reviews and fixes it until nothing is left: worktree, branch, code, tests, PR, and up to 10 review rounds, each with a fresh ponytail-review agent that posts inline comments, which get fixed, answered and resolved. Pushes and posts on GitHub, so run it only when the user calls /ponytail-task-to-pr by name, never on your own. Accepts a ticket URL or ID, plain text, or the task discussed in the chat, or a PR link to continue an open PR.\n",
+      "zh": "把任务推进到 GitHub PR 并持续评审、修复，直至没有遗留事项：创建工作树和分支、编写代码、运行测试、提交 PR，并最多进行 10 轮评审；每轮都会启动新的 ponytail-review Agent 发布行内评论，再逐条修复、回复并解决。该流程会向 GitHub 推送代码并发布内容，因此仅在用户明确按名称调用 /ponytail-task-to-pr 时运行，绝不自行触发。可输入工单 URL 或 ID、纯文本、聊天中讨论的任务，或用于继续处理的 PR 链接。"
+    }
+  ],
+  ".gemini/config/plugins/ponytail/skills/ponytail-task-to-pr/SKILL.md": [
+    {
+      "field": "description",
+      "original": "Turns a task into a GitHub PR, then reviews and fixes it until nothing is left: worktree, branch, code, tests, PR, and up to 10 review rounds, each with a fresh ponytail-review agent that posts inline comments, which get fixed, answered and resolved. Pushes and posts on GitHub, so run it only when the user calls /ponytail-task-to-pr by name, never on your own. Accepts a ticket URL or ID, plain text, or the task discussed in the chat, or a PR link to continue an open PR.\n",
+      "zh": "把任务推进到 GitHub PR 并持续评审、修复，直至没有遗留事项：创建工作树和分支、编写代码、运行测试、提交 PR，并最多进行 10 轮评审；每轮都会启动新的 ponytail-review Agent 发布行内评论，再逐条修复、回复并解决。该流程会向 GitHub 推送代码并发布内容，因此仅在用户明确按名称调用 /ponytail-task-to-pr 时运行，绝不自行触发。可输入工单 URL 或 ID、纯文本、聊天中讨论的任务，或用于继续处理的 PR 链接。"
+    }
+  ],
+  ".codex/skills/.system/match-settings-to-the-task/SKILL.md": [
+    {
+      "field": "description",
+      "original": "Adjust your own Codex settings to match the task. Use when the user asks for a settings change or their goals for depth, speed, cost, or parallel work may call for one.",
+      "zh": "根据任务调整 Codex 自身设置。当用户要求更改设置，或任务对推理深度、速度、成本或并行工作的目标可能需要调整时使用。"
+    }
+  ],
+  ".gemini/antigravity/builtin/skills/native_swarm_sizing/SKILL.md": [
+    {
+      "field": "description",
+      "original": "(Preview & Quota Heavy) Run a swarm: several agents working in parallel on one task, each in its own conversation, collaborating through a shared message board. Use when the work splits into pieces that can be done at the same time, or when a second pair of eyes should check the first pair's work.",
+      "zh": "（预览功能，配额消耗较多）启动多个并行 Agent，让它们在各自独立的对话中处理同一任务，并通过共享消息板协作。适用于任务可拆分并行完成，或需要另一组视角复核结果的情况。"
+    }
+  ],
+  ".claude/skills/grill-me/SKILL.md": [
+    {
+      "field": "description",
+      "original": "A relentless interview to sharpen a plan or design.",
+      "zh": "通过连续追问，帮助用户打磨计划或设计。仅在用户明确调用此技能时使用。"
+    }
+  ],
+  ".claude/skills/grilling/SKILL.md": [
+    {
+      "field": "description",
+      "original": "Grill the user relentlessly about a plan, decision, or idea. Use when the user wants to stress-test their thinking, or uses any 'grill' trigger phrases.",
+      "zh": "围绕计划、决定或想法持续追问，找出假设与未解决的问题，帮助用户检验并完善思路。适用于用户希望深入推敲想法，或明确使用相关触发语时。"
+    }
   ]
 }

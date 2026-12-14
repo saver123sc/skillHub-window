@@ -12,6 +12,7 @@ const dictionary = new URL('../data/native-localization.zh-CN.json', import.meta
 const utf8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
 const han = /\p{Script=Han}/u;
 const scopes = {
+  claude: /^\.claude\//u,
   codex: /^\.codex\//u,
   agy: /^\.gemini\//u,
   shared: /^\.agents\/skills\//u
@@ -29,6 +30,19 @@ function jsonFields(text, file) {
   if (file.endsWith('/plugin.json')) {
     add(['description'], 'description');
     for (const field of ['shortDescription', 'longDescription']) add(['interface', field], 'interface.' + field);
+    const userConfig = findNodeAtLocation(tree, ['userConfig']);
+    if (userConfig?.type === 'object') for (const prop of userConfig.children) {
+      const [key, value] = prop.children;
+      if (!key || value?.type !== 'object') continue;
+      for (const field of ['title', 'description']) add(['userConfig', key.value, field], 'userConfig.' + field, key.value);
+    }
+  } else if (file.endsWith('/marketplace.json')) {
+    add(['metadata', 'description'], 'metadata.description');
+    const plugins = findNodeAtLocation(tree, ['plugins']);
+    if (plugins?.type === 'array') for (let i = 0; i < plugins.children.length; i++) {
+      const name = findNodeAtLocation(tree, ['plugins', i, 'name']);
+      if (name?.type === 'string') add(['plugins', i, 'description'], 'plugin.description', name.value);
+    }
   } else {
     add(['description'], 'description');
     function visit(node, keys) {
@@ -206,7 +220,10 @@ export async function planLocalization({ home, scope = 'all' }) {
   const packRoots = [
     ...Object.keys(files).filter(file => file.includes('/@version/') && /\.codex-plugin\/plugin\.json$/u.test(file))
       .map(file => file.replace('/.codex-plugin/plugin.json', '/skills')),
+    ...Object.keys(files).filter(file => file.includes('/@version/') && /\.claude-plugin\/plugin\.json$/u.test(file))
+      .map(file => file.replace('/.claude-plugin/plugin.json', '/skills')),
     ...Object.keys(namedSkills).map(pack => '.gemini/config/plugins/' + pack + '/skills'),
+    '.claude/skills',
     '.codex/plugins/cache/ecc/ecc/@version/.codex-plugin/migrated-command-skills',
     '.codex/skills/.system',
     '.gemini/antigravity/builtin/skills',
