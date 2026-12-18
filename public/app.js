@@ -447,6 +447,20 @@ async function load({scanSettings=!state,aiSettings=!state}={}){
   $('browse-local').disabled=false;
   $('configure-ai').hidden=!!state.ai?.configured;
   $('scan-summary').textContent=`本机扫描 ${new Date(state.catalog.scannedAt).toLocaleString('zh-CN')} · 本机 ${local} 条 · 索引 ${references} 条`;
+  renderAutoUpdate(state.autoUpdate);
+}
+function renderAutoUpdate(info){
+  if(!info)return;
+  const schedule=info.schedule||{};
+  if(schedule.registered){$('auto-update-time').value=schedule.time||info.defaultTime||'03:00';$('auto-update-enabled').checked=schedule.enabled!==false;}
+  $('auto-update-status').textContent=schedule.registered
+    ?`已启用：每天 ${schedule.time||'—'} 自动更新三端并恢复中文说明`
+    :'尚未启用每日自动更新。设置时间后点击「保存计划」。';
+  const box=$('auto-update-last');box.replaceChildren();
+  if(info.last?.finishedAt){
+    box.append(el('p',`上次执行：${new Date(info.last.finishedAt).toLocaleString('zh-CN')} · 更新 ${info.last.updated} 项 · 错误 ${info.last.errors} 项`,'muted'));
+    for(const step of info.last.steps||[])box.append(el('p',`${step.label}：${step.detail||step.status}`,'path'));
+  }
 }
 action('refresh',async()=>{
   $('scan-summary').textContent='正在重新扫描…';
@@ -810,4 +824,16 @@ function setupQueryTools(){
     }catch(e){status(e.message,true);}finally{refine.disabled=false;refine.classList.remove('loading');refine.removeAttribute('aria-busy');}
   });
 }
+action('save-auto-update',async()=>{
+  const enabled=$('auto-update-enabled').checked;
+  const time=$('auto-update-time').value||'03:00';
+  const result=await api('auto-update-schedule',{time,enabled,consent:true});
+  if(state)state.autoUpdate=result.autoUpdate;
+  renderAutoUpdate(result.autoUpdate);
+},'每日自动更新计划已保存');
+action('run-auto-update',async()=>{
+  if(!await confirmDialog('将立即更新 Claude Code、Codex、Antigravity 的 CLI、插件与技能，并恢复中文说明。可能持续数分钟，是否继续？',{title:'立即执行一次自动更新',confirmText:'开始更新'}))return;
+  if(state)state.autoUpdate=await api('auto-update-run',{consent:true});
+  await load();
+},'自动更新已完成');
 setupQueryTools();

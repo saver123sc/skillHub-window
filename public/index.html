@@ -186,6 +186,17 @@
           <div class="row"><button id="save-ai">保存并启用</button><button id="clear-ai" class="secondary">清除授权</button></div>
         </div>
         <div class="section-block">
+          <h3>每日自动更新三端</h3>
+          <p class="muted">每天按设定时间自动更新 Claude Code、Codex、Antigravity 及其插件与技能，更新后自动恢复中文说明。执行时需保持本机登录状态；不会修改账号授权。</p>
+          <div class="row">
+            <label>每天执行时间<input id="auto-update-time" type="time" value="03:00"></label>
+            <label class="check"><input id="auto-update-enabled" type="checkbox">启用每日自动更新</label>
+          </div>
+          <div class="row"><button id="save-auto-update">保存计划</button><button id="run-auto-update" class="secondary">立即执行一次</button></div>
+          <p id="auto-update-status" class="muted" aria-live="polite"></p>
+          <div id="auto-update-last"></div>
+        </div>
+        <div class="section-block">
           <h3>本地升级</h3>
           <p class="muted">选择可信来源的完整发布目录。文件校验用于检查发布包是否完整。</p>
           <div class="row"><label>新发布目录<input id="release-dir" placeholder="D:\Downloads\SkillHub-Windows"></label><button id="preview-update" class="secondary">校验并预览</button></div>

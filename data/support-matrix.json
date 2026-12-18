@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "toolVersion": "1.0.6",
+  "toolVersion": "1.0.7",
   "platform": "win32-x64",
-  "verificationDate": "2026-12-15",
+  "verificationDate": "2026-12-18",
   "meaning": "以下版本已在本机实际探测；配置结构解析与写入按脱敏临时目录测试。版本命中只开放已列明的迁移操作，不证明客户端原生加载、执行、真实服务连接或授权。",
   "clients": [
     {

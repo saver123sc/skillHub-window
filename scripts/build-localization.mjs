@@ -77,6 +77,7 @@ const codexMcp = {
   codegraph: '查询代码符号、调用关系和影响范围，帮助理解已建立索引的代码库。',
   'magpie-memory': '本机持久记忆服务，用于跨会话查询、读取和保存用户偏好与项目背景。',
   'agy-fast': '快速代码工具，支持批量搜索、多处编辑、按符号读取和并发检查。',
+  'craft-anything': '分析已发布的程序、应用、固件和网页包等，用证据支撑结论并指导重建；由 Craft Anything 提供。',
   'chrome-devtools': '通过 Chrome DevTools 检查网页、控制台和网络状态。'
 };
 const overrides = JSON.parse(await fs.readFile(new URL('../data/native-localization-overrides.zh-CN.json', import.meta.url), 'utf8'));

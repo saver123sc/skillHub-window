@@ -7,11 +7,12 @@ import { recommend } from './recommend.mjs';
 import { analyzeCandidates, endpoint, refineQuery, searchGithubPlugins, translateDescription } from './ai.mjs';
 import { applyPlan, deleteGroup, deleteItem, exportBundle, groupOf, installGithubPlugin, planMigration, validateBundle, connectorPlan } from './migration.mjs';
 import { inspectRelease, stageRelease, versionTuple } from './updater.mjs';
+import { getSchedule, setSchedule, runDailyUpdate, validTime, DEFAULT_TIME } from './auto-update.mjs';
 import { planLocalization } from './localization.mjs';
 import { assertInside, containsSecret, fail, plain, readBounded, requireConsent, safeText } from './security.mjs';
 const nonce=()=>randomBytes(32).toString('hex');
 const equal=(a,b)=>typeof a==='string'&&typeof b==='string'&&a.length===b.length&&timingSafeEqual(Buffer.from(a),Buffer.from(b));
-export async function createApp({store,home,root,versions:providedVersions,seed:providedSeed,updateRoot}={}) {
+export async function createApp({store,home,root,versions:providedVersions,seed:providedSeed,updateRoot,autoUpdateDeps={}}={}) {
   const {version}=JSON.parse(await fs.readFile(path.join(root,'package.json'),'utf8'));versionTuple(version);
   let settings=await store.read('settings',{workspaces:[],extraRoots:[]});
   let translations=await store.read('translations',{});let aiConfig={};let aiSavedInCookie=false;let catalog=null;let scanInProgress;const plans=new Map();const releases=new Map();
@@ -23,6 +24,9 @@ export async function createApp({store,home,root,versions:providedVersions,seed:
   const openAi=val=>{try{const [iv,tag,enc]=String(val||'').split('.');if(!iv||!tag||!enc)return null;const d=createDecipheriv('aes-256-gcm',cookieKey,Buffer.from(iv,'base64url'));d.setAuthTag(Buffer.from(tag,'base64url'));const obj=JSON.parse(Buffer.concat([d.update(Buffer.from(enc,'base64url')),d.final()]).toString('utf8'));return plain(obj)&&obj.key&&obj.baseURL&&obj.model&&['openai','anthropic'].includes(obj.protocol)?obj:null;}catch{return null;}};
   let seed=providedSeed||[];if(!providedSeed)try{seed=JSON.parse((await fs.readFile(path.join(root,'data/seed.json'))).toString('utf8'));}catch(e){if(e.code!=='ENOENT')throw e;}
   const versions=providedVersions||await detectVersions(home);const bootstrapToken=nonce(),session=nonce(),csrf=nonce();let booted=false;
+  const scheduleOps={get:autoUpdateDeps.getSchedule||getSchedule,set:autoUpdateDeps.setSchedule||setSchedule,run:autoUpdateDeps.runDailyUpdate||runDailyUpdate};
+  const updateScript=path.join(root,'scripts','daily-update.mjs');
+  async function autoUpdateState(){return {schedule:await scheduleOps.get(),last:await store.read('daily-last',null),defaultTime:DEFAULT_TIME};}
   async function scan(){
     if(!scanInProgress){
       const current=scanCatalog({home,versions,seed,translations,workspaces:settings.workspaces||[],extraRoots:settings.extraRoots||[]});
@@ -63,7 +67,7 @@ export async function createApp({store,home,root,versions:providedVersions,seed:
         const files={'/':'index.html','/app.js':'app.js','/styles.css':'styles.css'};const file=files[url.pathname];if(!file)return send(404,{error:'页面不存在'});
         const bytes=await fs.readFile(path.join(root,'public',file));return send(200,bytes,file.endsWith('.js')?'text/javascript; charset=utf-8':file.endsWith('.css')?'text/css; charset=utf-8':'text/html; charset=utf-8');
       }
-      if(req.method==='GET'&&url.pathname==='/api/state') {await ensureScan();return send(200,{csrf,version,settings,catalog:publicCatalog(),ai:{configured:!!aiConfig.key,protocol:aiConfig.protocol,baseURL:aiConfig.baseURL,model:aiConfig.model,savedInCookie:aiSavedInCookie},support:versions});}
+      if(req.method==='GET'&&url.pathname==='/api/state') {await ensureScan();return send(200,{csrf,version,settings,catalog:publicCatalog(),ai:{configured:!!aiConfig.key,protocol:aiConfig.protocol,baseURL:aiConfig.baseURL,model:aiConfig.model,savedInCookie:aiSavedInCookie},support:versions,autoUpdate:await autoUpdateState()});}
       if(req.method!=='POST')return send(404,{error:'接口不存在'});
       if(!equal(req.headers['x-csrf-token'],csrf)||origin!==app.url)return send(403,{error:'操作来源或会话校验失败'});
       if(!String(req.headers['content-type']||'').startsWith('application/json'))return send(415,{error:'只接受 JSON'});
@@ -176,6 +180,21 @@ export async function createApp({store,home,root,versions:providedVersions,seed:
         }
         case '/api/ai-translate':{const item=(await ensureScan()).items.find(i=>i.id===b.id);if(!item)fail('ITEM','没有此条目');if(b.hash!==undefined&&b.hash!==item.hash)fail('CHANGED','原始说明已变化，请刷新后重试');const result=await translateDescription({id:item.id,description:item.description,hash:item.hash,name:item.name,host:item.host,kind:item.kind,config:aiConfig,consent:b.consent});return send(200,result);}
         case '/api/ai-refine':{const result=await refineQuery({query:b.query,config:aiConfig,consent:b.consent});return send(200,result);}
+        case '/api/auto-update-schedule':{
+          requireConsent(b.consent);
+          if(b.enabled===true&&!validTime(b.time))fail('INPUT','请填写 24 小时制时间，例如 03:30');
+          const result=await store.exclusive(async()=>{
+            try{return await scheduleOps.set({time:b.time||DEFAULT_TIME,enabled:b.enabled===true,node:process.execPath,script:updateScript});}
+            finally{invalidateCatalog();}
+          });
+          return send(200,{...result,autoUpdate:await autoUpdateState()});
+        }
+        case '/api/auto-update-run':{
+          requireConsent(b.consent);
+          const summary=await scheduleOps.run({home,store});
+          invalidateCatalog();
+          return send(200,{summary,autoUpdate:await autoUpdateState()});
+        }
         case '/api/update-preview':{const manifest=await inspectRelease(b.directory);const id=nonce();if(releases.size>=30)releases.clear();releases.set(id,{directory:b.directory,manifest});return send(200,{id,version:manifest.version,files:manifest.files.length,message:'校验值不能代替发布者签名；仅导入可信来源的发布目录'});}
         case '/api/update':{const r=releases.get(b.id);if(!r)fail('PLAN','请重新预览更新');const result=await stageRelease(r.directory,updateRoot||path.join(store.dir,'updates'),b.consent,version,r.manifest);releases.delete(b.id);return send(200,result);}
         default:return send(404,{error:'接口不存在'});

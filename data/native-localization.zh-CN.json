@@ -206,23 +206,18 @@
     ".gemini/antigravity/builtin/skills/antigravity_guide/SKILL.md": [
       {
         "field": "description",
-        "original": "Provides a comprehensive guide, quick reference, and sitemap for Google Antigravity (AGY), including the Antigravity CLI (agy), Antigravity 2.0, Antigravity IDE, Python SDK, slash commands, keybindings, and customizations (skills, rules, MCP, sidecars). Activate this skill when the user asks questions about how to use, configure, or customize Antigravity, AGY, the agy CLI, the Antigravity IDE, or Antigravity 2.0.",
-        "zh": "Google Antigravity（AGY）使用指南与功能索引，涵盖 agy 命令行、IDE、Python SDK、快捷命令、按键绑定，以及 Skill、规则、MCP 等自定义项。用户询问如何使用或配置 Antigravity 时使用。"
+        "original": "Guide and live docs workflow for Google Antigravity (AGY, `agy` CLI, App, IDE, extensions, Python SDK). Activate for questions on Antigravity features, models, sign-in, plans, Google Workspace, Gemini for business (Team Standard and Team Premium), pay-as-you-go (PAYG), pricing, billing, quotas, AI credits, upgrades, releases, or customizations—including short names (\"Neon\", \"Carbon\", \"Hydrogen\", \"Orchestrator\") when asking about models or plans, not unrelated products like Neon Postgres.",
+        "zh": "Google Antigravity（AGY、`agy` CLI、桌面应用、IDE、扩展、Python SDK）的指南与实时文档工作流。用户询问 Antigravity 的功能、模型、登录、套餐、Google Workspace、Gemini 企业版（Team Standard 与 Team Premium）、按量付费（PAYG）、定价、账单、配额、AI 额度、升级、版本发布或自定义项时启用；询问模型或套餐时也涵盖简称（“Neon”“Carbon”“Hydrogen”“Orchestrator”），但不包括 Neon Postgres 等无关产品。"
       }
     ],
     ".gemini/antigravity-cli/builtin/skills/antigravity_guide/SKILL.md": [
       {
         "field": "description",
-        "original": "Provides a comprehensive guide, quick reference, and sitemap for Google Antigravity (AGY), including the Antigravity CLI (agy), Antigravity 2.0, Antigravity IDE, Python SDK, slash commands, keybindings, and customizations (skills, rules, MCP, sidecars). Activate this skill when the user asks questions about how to use, configure, or customize Antigravity, AGY, the agy CLI, the Antigravity IDE, or Antigravity 2.0.",
-        "zh": "Google Antigravity（AGY）使用指南与功能索引，涵盖 agy 命令行、IDE、Python SDK、快捷命令、按键绑定，以及 Skill、规则、MCP 等自定义项。用户询问如何使用或配置 Antigravity 时使用。"
+        "original": "Guide and live docs workflow for Google Antigravity (AGY, `agy` CLI, App, IDE, extensions, Python SDK). Activate for questions on Antigravity features, models, sign-in, plans, Google Workspace, Gemini for business (Team Standard and Team Premium), pay-as-you-go (PAYG), pricing, billing, quotas, AI credits, upgrades, releases, or customizations—including short names (\"Neon\", \"Carbon\", \"Hydrogen\", \"Orchestrator\") when asking about models or plans, not unrelated products like Neon Postgres.",
+        "zh": "Google Antigravity（AGY、`agy` CLI、桌面应用、IDE、扩展、Python SDK）的指南与实时文档工作流。用户询问 Antigravity 的功能、模型、登录、套餐、Google Workspace、Gemini 企业版（Team Standard 与 Team Premium）、按量付费（PAYG）、定价、账单、配额、AI 额度、升级、版本发布或自定义项时启用；询问模型或套餐时也涵盖简称（“Neon”“Carbon”“Hydrogen”“Orchestrator”），但不包括 Neon Postgres 等无关产品。"
       }
     ],
     ".gemini/antigravity/builtin/skills/automation/SKILL.md": [
-      {
-        "field": "description",
-        "original": "Interactive guide to design and create a scheduled background automation. Use this skill when the user wants to create an automated or recurring scheduled task (e.g. \"summarize my emails every morning\", \"every Monday send me a to-do list\"). Also triggered by the /automation slash command.",
-        "zh": "交互式指南，帮助设计和创建定时后台自动化。用户希望创建自动或周期性执行的任务时使用（例如每天早晨汇总邮件、每周一生成待办清单）；也响应 `/automation` 斜杠命令。"
-      },
       {
         "field": "description",
         "original": "Interactive guide to design, create, verify, and troubleshoot scheduled background automations. Use this skill when the user wants to create an automated or recurring scheduled task (e.g. \"summarize my emails every morning\", \"every Monday send me a to-do list\") or diagnose why an existing scheduled automation missed or failed to deliver. Also triggered by the /automation slash command.",
@@ -232,8 +227,8 @@
     ".gemini/antigravity-cli/builtin/skills/automation/SKILL.md": [
       {
         "field": "description",
-        "original": "Interactive guide to design and create a scheduled background automation. Use this skill when the user wants to create an automated or recurring scheduled task (e.g. \"summarize my emails every morning\", \"every Monday send me a to-do list\"). Also triggered by the /automation slash command.",
-        "zh": "交互式指南，帮助设计和创建定时后台自动化。用户希望创建自动或周期性执行的任务时使用（例如每天早晨汇总邮件、每周一生成待办清单）；也响应 `/automation` 斜杠命令。"
+        "original": "Interactive guide to design, create, verify, and troubleshoot scheduled background automations. Use this skill when the user wants to create an automated or recurring scheduled task (e.g. \"summarize my emails every morning\", \"every Monday send me a to-do list\") or diagnose why an existing scheduled automation missed or failed to deliver. Also triggered by the /automation slash command.",
+        "zh": "用于引导用户设计、创建、验证和排查定时后台自动化任务。用户想创建自动或重复执行的定时任务（例如“每天早上总结邮件”“每周一发送待办清单”），或排查已有定时任务漏跑、投递失败时使用。也会由 /automation 斜杠命令触发。"
       }
     ],
     ".gemini/antigravity/builtin/skills/conversations/SKILL.md": [
@@ -718,15 +713,15 @@
     ".agents/skills/pptx/SKILL.md": [
       {
         "field": "description",
-        "original": "Use this skill any time a .pptx or .potx file is involved in any way — as input, output, or both. This includes: creating slide decks, pitch decks, or presentations; reading, parsing, or extracting text from any .pptx or .potx file (even if the extracted content will be used elsewhere, like in an email or summary); editing, modifying, or updating existing presentations; combining or splitting slide files; working with templates (.potx), layouts, speaker notes, or comments. Trigger whenever the user mentions \\\"deck,\\\" \\\"slides,\\\" \\\"presentation,\\\" or references a .pptx or .potx filename, regardless of what they plan to do with the content afterward. If a .pptx or .potx file needs to be opened, created, or touched, use this skill.",
+        "original": "Use this skill any time a .pptx or .potx file is involved in any way — as input, output, or both. This includes: creating slide decks, pitch decks, or presentations; reading, parsing, or extracting text from any .pptx or .potx file (even if the extracted content will be used elsewhere, like in an email or summary); editing, modifying, or updating existing presentations; combining or splitting slide files; working with templates (.potx), layouts, speaker notes, or comments. Trigger whenever the user mentions \"deck,\" \"slides,\" \"presentation,\" or references a .pptx or .potx filename, regardless of what they plan to do with the content afterward. If a .pptx or .potx file needs to be opened, created, or touched, use this skill.",
         "zh": "只要任务涉及 PPTX 或 POTX 文件就使用，包括创建演示文稿、读取或提取内容、编辑幻灯片以及生成文件。"
       }
     ],
     ".agents/skills/reverse-engineer-anything/SKILL.md": [
       {
         "field": "description",
-        "original": "Reverse engineer native, managed, Electron/JavaScript, packaged, firmware, and browser targets with REA. Use shipped-artifact or requested runtime evidence to explain features, compare versions, decompile code, or guide a reconstruction. Skip REA for ordinary source-repository architecture analysis.",
-        "zh": "使用 REA 逆向分析原生程序、托管程序、Electron/JavaScript 应用、打包文件、固件和网页。需要依据交付物或运行证据解释功能、比较版本、反编译代码或指导重建时使用。"
+        "original": "Reverse engineer native, managed, Electron/JavaScript, packaged, firmware, and browser targets with REA, and build agent environments (AgentEnv bundles) of web applications from a live instance or a capture, and of Linux desktop apps with a task from a request. Use shipped-artifact or requested runtime evidence to explain features, compare versions, decompile code, or guide a reconstruction. Skip REA for ordinary source-repository architecture analysis.",
+        "zh": "使用 REA 逆向分析原生程序、托管程序、Electron/JavaScript 应用、打包文件、固件和网页，也可基于运行实例或抓包构建 Web 应用与 Linux 桌面应用的智能体环境（AgentEnv 包）。需要依据交付物或运行证据解释功能、比较版本、反编译代码或指导重建时使用；普通的源码仓库架构分析不需要使用 REA。"
       }
     ],
     ".agents/skills/web-design-guidelines/SKILL.md": [
@@ -746,7 +741,7 @@
     ".agents/skills/xlsx/SKILL.md": [
       {
         "field": "description",
-        "original": "Use this skill any time a spreadsheet file is the primary input or output. This means any task where the user wants to: open, read, edit, or fix an existing .xlsx, .xlsm, .xltx, .csv, or .tsv file (e.g., adding columns, computing formulas, formatting, charting, cleaning messy data); create a new spreadsheet from scratch or from other data sources; or convert between tabular file formats. Trigger especially when the user references a spreadsheet file by name or path — even casually (like \\\"the xlsx in my downloads\\\") — and wants something done to it or produced from it. Also trigger for cleaning or restructuring messy tabular data files (malformed rows, misplaced headers, junk data) into proper spreadsheets. The deliverable must be a spreadsheet file. Do NOT trigger when the primary deliverable is a Word document, HTML report, standalone Python script, database pipeline, or Google Sheets API integration, even if tabular data is involved.",
+        "original": "Use this skill any time a spreadsheet file is the primary input or output. This means any task where the user wants to: open, read, edit, or fix an existing .xlsx, .xlsm, .xltx, .csv, or .tsv file (e.g., adding columns, computing formulas, formatting, charting, cleaning messy data); create a new spreadsheet from scratch or from other data sources; or convert between tabular file formats. Trigger especially when the user references a spreadsheet file by name or path — even casually (like \"the xlsx in my downloads\") — and wants something done to it or produced from it. Also trigger for cleaning or restructuring messy tabular data files (malformed rows, misplaced headers, junk data) into proper spreadsheets. The deliverable must be a spreadsheet file. Do NOT trigger when the primary deliverable is a Word document, HTML report, standalone Python script, database pipeline, or Google Sheets API integration, even if tabular data is involved.",
         "zh": "当电子表格是主要输入或输出时使用，包括读取、编辑、修复 .xlsx、.xlsm、.xltx、.csv、.tsv 文件，以及公式、图表和数据处理。"
       }
     ],
@@ -1062,11 +1057,6 @@
     ".gemini/antigravity/builtin/skills/native_swarm_coordination/SKILL.md": [
       {
         "field": "description",
-        "original": ">-",
-        "zh": "（预览功能，消耗较多配额）启动多个并行 Agent，每个 Agent 在独立对话中工作，并通过共享消息板协作。任务可并行拆分，或需要第二组视角复核时使用。"
-      },
-      {
-        "field": "description",
         "original": "(Preview & Quota Heavy) Run a swarm: several agents working in parallel on one task, each in its own conversation, collaborating through a shared message board. Use when the work splits into pieces that can be done at the same time, or when a second pair of eyes should check the first pair's work.",
         "zh": "（预览功能，消耗较多配额）启动多个并行 Agent，每个 Agent 在独立对话中工作，并通过共享消息板协作。任务可并行拆分，或需要第二组视角复核时使用。"
       }
@@ -1074,8 +1064,36 @@
     ".gemini/antigravity-cli/builtin/skills/native_swarm_coordination/SKILL.md": [
       {
         "field": "description",
-        "original": ">-",
+        "original": "(Preview & Quota Heavy) Run a swarm: several agents working in parallel on one task, each in its own conversation, collaborating through a shared message board. Use when the work splits into pieces that can be done at the same time, or when a second pair of eyes should check the first pair's work.",
         "zh": "（预览功能，消耗较多配额）启动多个并行 Agent，每个 Agent 在独立对话中工作，并通过共享消息板协作。任务可并行拆分，或需要第二组视角复核时使用。"
+      }
+    ],
+    ".claude/skills/ui-ux-pro-max/SKILL.md": [
+      {
+        "field": "description",
+        "original": "UI/UX design intelligence for web, mobile, and desktop. This skill should be used when designing, building, reviewing, or fixing interfaces, including pages, components, design systems, accessibility, interaction, responsive layout, typography, color, charts, and stack-specific UI implementation. Searchable local data: 80 searchable styles (51 active), 194 product palettes and reasoning profiles, 74 font pairings, 141 UX guidelines, 105 icons, 20 GSAP presets, 25 chart types, and 23 stacks.",
+        "zh": "适用于 Web、移动端和桌面端的 UI/UX 设计、实现、审查与修复，涵盖页面、组件、设计系统、无障碍、交互、响应式布局、字体排版、配色、图表和不同技术栈的界面实现。本地可检索资料包含 80 种风格（51 种已启用）、194 套产品配色与设计推理方案、74 组字体搭配、141 条 UX 指南、105 个图标、20 组 GSAP 预设、25 类图表及 23 种技术栈。"
+      }
+    ],
+    ".claude/skills/impeccable/SKILL.md": [
+      {
+        "field": "description",
+        "original": "Use to design, redesign, critique, audit, polish or animate a frontend: websites, landing pages, dashboards, app UI, components, native iOS/Android screens, or a design system (DESIGN.md).",
+        "zh": "适用于前端界面的设计、重设计、评审、审计、精修或动画制作，包括网站、落地页、仪表盘、应用 UI、组件、原生 iOS/Android 界面及设计系统（DESIGN.md）。"
+      }
+    ],
+    ".claude/skills/interface-design/SKILL.md": [
+      {
+        "field": "description",
+        "original": "Craft-first interface design for dashboards, admin panels, SaaS apps, tools, settings pages, data interfaces, and interactive products. Use when designing, building, reviewing, auditing, or refining product UI where visual craft, layout hierarchy, tokens, states, visual direction, or design-system consistency matter. Not for marketing pages, landing pages, campaigns, or brand-only work.",
+        "zh": "适用于仪表盘、管理后台、SaaS 应用、工具、设置页、数据界面和交互产品的高质感 UI 设计、构建、审查与打磨，关注视觉细节、布局层级、设计令牌、交互状态、视觉方向和设计系统一致性。不用于营销页、落地页、推广活动或纯品牌设计。"
+      }
+    ],
+    ".claude/skills/frontend-design/SKILL.md": [
+      {
+        "field": "description",
+        "original": "Guidance for distinctive, intentional visual design when building new UI or reshaping an existing one. Helps with aesthetic direction, typography, and making choices that don't read as templated defaults.",
+        "zh": "适用于新建 UI 或重塑现有界面时的视觉设计，关注鲜明且有意图的设计方向、字体排版和视觉选择，避免生成千篇一律的模板化界面。"
       }
     ],
     ".codex/skills/ui-ux-pro-max/SKILL.md": [
@@ -1134,18 +1152,32 @@
         "zh": "适用于新建 UI 或重塑现有界面时的视觉设计，关注鲜明且有意图的设计方向、字体排版和视觉选择，避免生成千篇一律的模板化界面。"
       }
     ],
+    ".claude/skills/find-skills/SKILL.md": [
+      {
+        "field": "description",
+        "original": "Helps users discover and install agent skills. Use when the user asks to find or install a skill, or asks whether one exists for a task. Skip ordinary how-to questions that need no new capability.",
+        "zh": "当用户想查找或安装可扩展 AI 助手能力的技能，询问“有没有能做某事的技能”，或想确认某项能力或工作流是否有现成技能时使用。用于发现、筛选和安装开放技能生态中的现成技能；普通操作类问题（how-to）除非需要查找可安装技能，否则不使用。"
+      }
+    ],
     ".codex/skills/find-skills/SKILL.md": [
       {
         "field": "description",
-        "original": "Helps users discover and install agent skills when they ask questions like \"how do I do X\", \"find a skill for X\", \"is there a skill that can...\", or express interest in extending capabilities. This skill should be used when the user is looking for functionality that might exist as an installable skill.",
-        "zh": "当用户想查找或安装可扩展 AI 助手能力的技能，询问“怎么做某件事”“有没有能做某事的技能”，或希望搜索现成工具、模板和工作流时使用。用于发现、筛选和安装开放技能生态中的现成技能。"
+        "original": "Helps users discover and install agent skills. Use when the user asks to find or install a skill, or asks whether one exists for a task. Skip ordinary how-to questions that need no new capability.",
+        "zh": "当用户想查找或安装可扩展 AI 助手能力的技能，询问“有没有能做某事的技能”，或想确认某项能力或工作流是否有现成技能时使用。用于发现、筛选和安装开放技能生态中的现成技能；普通操作类问题（how-to）除非需要查找可安装技能，否则不使用。"
       }
     ],
     ".gemini/config/skills/find-skills/SKILL.md": [
       {
         "field": "description",
-        "original": "Helps users discover and install agent skills when they ask questions like \"how do I do X\", \"find a skill for X\", \"is there a skill that can...\", or express interest in extending capabilities. This skill should be used when the user is looking for functionality that might exist as an installable skill.",
-        "zh": "当用户想查找或安装可扩展 AI 助手能力的技能，询问“怎么做某件事”“有没有能做某事的技能”，或希望搜索现成工具、模板和工作流时使用。用于发现、筛选和安装开放技能生态中的现成技能。"
+        "original": "Helps users discover and install agent skills. Use when the user asks to find or install a skill, or asks whether one exists for a task. Skip ordinary how-to questions that need no new capability.",
+        "zh": "当用户想查找或安装可扩展 AI 助手能力的技能，询问“有没有能做某事的技能”，或想确认某项能力或工作流是否有现成技能时使用。用于发现、筛选和安装开放技能生态中的现成技能；普通操作类问题（how-to）除非需要查找可安装技能，否则不使用。"
+      }
+    ],
+    ".claude/skills/agent-browser/SKILL.md": [
+      {
+        "field": "description",
+        "original": "Browser automation CLI for AI agents. Use when the user needs to interact with websites, including navigating pages, filling forms, clicking buttons, taking screenshots, extracting data, testing web apps, or automating any browser task. Triggers include requests to \"open a website\", \"fill out a form\", \"click a button\", \"take a screenshot\", \"scrape data from a page\", \"test this web app\", \"login to a site\", \"automate browser actions\", or any task requiring programmatic web interaction. Also use for exploratory testing, dogfooding, QA, bug hunts, or reviewing app quality. Also use for automating Electron desktop apps (VS Code, Slack, Discord, Figma, Notion, Spotify), checking Slack unreads, sending Slack messages, searching Slack conversations, running browser automation in Vercel Sandbox microVMs, or using AWS Bedrock AgentCore cloud browsers. Prefer agent-browser over any built-in browser automation or web tools.",
+        "zh": "AI 助手的浏览器自动化命令行技能。适用于打开网页、导航、填写表单、点击、截图、提取页面数据、登录及 Web 应用测试等浏览器交互，也适用于探索式测试、实际试用、质量检查和缺陷排查。还支持 Electron 桌面应用（VS Code、Slack、Discord、Figma、Notion、Spotify）自动化、查看 Slack 未读消息、发送与搜索 Slack 消息，以及在 Vercel Sandbox 或 AWS Bedrock AgentCore 云浏览器中运行。优先使用 agent-browser 而非内置浏览器自动化或网页工具。"
       }
     ],
     ".codex/skills/agent-browser/SKILL.md": [
@@ -1162,6 +1194,13 @@
         "zh": "AI 助手的浏览器自动化命令行技能。适用于打开网页、导航、填写表单、点击、截图、提取页面数据、登录及 Web 应用测试等浏览器交互，也适用于探索式测试、实际试用、质量检查和缺陷排查。还支持 Electron 桌面应用（VS Code、Slack、Discord、Figma、Notion、Spotify）自动化、查看 Slack 未读消息、发送与搜索 Slack 消息，以及在 Vercel Sandbox 或 AWS Bedrock AgentCore 云浏览器中运行。优先使用 agent-browser 而非内置浏览器自动化或网页工具。"
       }
     ],
+    ".claude/skills/playwright-cli/SKILL.md": [
+      {
+        "field": "description",
+        "original": "Automate browser interactions, test web pages and work with Playwright tests.",
+        "zh": "适用于通过 Playwright 命令行自动操作浏览器、测试网页，以及编写、运行和排查 Playwright 测试。"
+      }
+    ],
     ".codex/skills/playwright-cli/SKILL.md": [
       {
         "field": "description",
@@ -1174,6 +1213,13 @@
         "field": "description",
         "original": "Automate browser interactions, test web pages and work with Playwright tests.",
         "zh": "适用于通过 Playwright 命令行自动操作浏览器、测试网页，以及编写、运行和排查 Playwright 测试。"
+      }
+    ],
+    ".claude/skills/vitest/SKILL.md": [
+      {
+        "field": "description",
+        "original": "Vitest fast unit testing framework powered by Vite with Jest-compatible API. Use when writing tests, mocking, configuring coverage, or working with test filtering and fixtures.",
+        "zh": "适用于使用 Vitest 编写单元测试、Mock 模拟、配置覆盖率、筛选测试和使用测试夹具；面向 Vite 项目，提供兼容 Jest 的快速测试指导。"
       }
     ],
     ".codex/skills/vitest/SKILL.md": [
@@ -1190,6 +1236,13 @@
         "zh": "适用于使用 Vitest 编写单元测试、Mock 模拟、配置覆盖率、筛选测试和使用测试夹具；面向 Vite 项目，提供兼容 Jest 的快速测试指导。"
       }
     ],
+    ".claude/skills/webapp-testing/SKILL.md": [
+      {
+        "field": "description",
+        "original": "Toolkit for interacting with and testing local web applications using Playwright. Supports verifying frontend functionality, debugging UI behavior, capturing browser screenshots, and viewing browser logs.",
+        "zh": "适用于使用 Playwright 操作和测试本地 Web 应用，包括验证前端功能、排查界面行为、截取浏览器画面和查看浏览器日志。"
+      }
+    ],
     ".codex/skills/webapp-testing/SKILL.md": [
       {
         "field": "description",
@@ -1202,6 +1255,13 @@
         "field": "description",
         "original": "Toolkit for interacting with and testing local web applications using Playwright. Supports verifying frontend functionality, debugging UI behavior, capturing browser screenshots, and viewing browser logs.",
         "zh": "适用于使用 Playwright 操作和测试本地 Web 应用，包括验证前端功能、排查界面行为、截取浏览器画面和查看浏览器日志。"
+      }
+    ],
+    ".claude/skills/property-based-testing/SKILL.md": [
+      {
+        "field": "description",
+        "original": "Writes, reviews, and debugs property-based tests — Hypothesis, fast-check, proptest, jqwik, rapid, and Echidna or Medusa for Solidity invariants. Use whenever tests should cover a whole input domain instead of a hand-picked list of examples: encode/decode and serialize/deserialize pairs, parsers, canonicalizers and normalizers, validators, numeric and Decimal types, comparators and sort order, data structures, and smart-contract state invariants. Also use when adding cases to an existing @given, fast-check, or proptest suite, when judging whether existing property tests assert anything real, and when a generator has shrunk a counterexample and you need to tell a wrong property from a genuine bug. Not for coverage-guided binary fuzzing (libFuzzer, AFL), mutation-testing campaigns, static analysis, benchmarking, or end-to-end UI tests.",
+        "zh": "适用于编写、审查和调试属性测试：使用 Hypothesis、fast-check、proptest、jqwik、rapid，以及验证 Solidity 不变量的 Echidna 或 Medusa。当测试需要覆盖整个输入域而不只是少量手写样例时使用，例如编解码和序列化往返、解析器、规范化、校验器、数值与 Decimal 类型、比较和排序、数据结构及智能合约状态不变量。也适用于扩充现有属性测试、检查断言是否真正有效，以及分析缩减后的反例，区分错误的属性与真实缺陷。不用于覆盖率引导的二进制模糊测试、变异测试、静态分析、性能基准或端到端 UI 测试。"
       }
     ],
     ".codex/skills/property-based-testing/SKILL.md": [
@@ -1218,6 +1278,13 @@
         "zh": "适用于编写、审查和调试属性测试：使用 Hypothesis、fast-check、proptest、jqwik、rapid，以及验证 Solidity 不变量的 Echidna 或 Medusa。当测试需要覆盖整个输入域而不只是少量手写样例时使用，例如编解码和序列化往返、解析器、规范化、校验器、数值与 Decimal 类型、比较和排序、数据结构及智能合约状态不变量。也适用于扩充现有属性测试、检查断言是否真正有效，以及分析缩减后的反例，区分错误的属性与真实缺陷。不用于覆盖率引导的二进制模糊测试、变异测试、静态分析、性能基准或端到端 UI 测试。"
       }
     ],
+    ".claude/skills/vue-debug-guides/SKILL.md": [
+      {
+        "field": "description",
+        "original": "Vue 3 debugging and error handling for runtime errors, warnings, async failures, and SSR/hydration issues. Use when diagnosing or fixing Vue issues.",
+        "zh": "适用于诊断和修复 Vue 3 问题，包括运行时错误、警告、异步失败，以及服务端渲染（SSR）和水合异常；提供 Vue 响应式、组件通信、生命周期及错误处理的专项排查指南。"
+      }
+    ],
     ".codex/skills/vue-debug-guides/SKILL.md": [
       {
         "field": "description",
@@ -1232,6 +1299,13 @@
         "zh": "适用于诊断和修复 Vue 3 问题，包括运行时错误、警告、异步失败，以及服务端渲染（SSR）和水合异常；提供 Vue 响应式、组件通信、生命周期及错误处理的专项排查指南。"
       }
     ],
+    ".claude/skills/semgrep/SKILL.md": [
+      {
+        "field": "description",
+        "original": "Runs a Semgrep security scan over a codebase: detects languages, selects rulesets, presents the plan for explicit approval, then runs every approved ruleset through scripts/run-scans.sh, which batches the semgrep processes and writes scans.json, and merges the output to SARIF. Supports two scan modes, \"run all\" for full ruleset coverage and \"important only\" for security findings at medium-to-high confidence and impact. Uses Semgrep Pro for cross-file taint analysis when it is available. Use when asked to scan code for vulnerabilities, run a security audit with Semgrep, find bugs, or perform static analysis. For the same scan without the approval gate, use the /static-analysis:semgrep-scan workflow.",
+        "zh": "适用于使用 Semgrep 扫描代码漏洞、开展安全审计、查找缺陷或执行静态分析。支持识别语言、选择规则集，在用户明确批准扫描计划后批量执行规则并将结果合并为 SARIF；可选择完整扫描或仅报告中高置信度和影响的安全问题。有 Semgrep Pro 时支持跨文件污点分析。无需规则集审批的同类扫描另由 /static-analysis:semgrep-scan 工作流提供。"
+      }
+    ],
     ".codex/skills/semgrep/SKILL.md": [
       {
         "field": "description",
@@ -1244,6 +1318,83 @@
         "field": "description",
         "original": "Runs a Semgrep security scan over a codebase: detects languages, selects rulesets, presents the plan for explicit approval, then runs every approved ruleset through scripts/run-scans.sh, which batches the semgrep processes and writes scans.json, and merges the output to SARIF. Supports two scan modes, \"run all\" for full ruleset coverage and \"important only\" for security findings at medium-to-high confidence and impact. Uses Semgrep Pro for cross-file taint analysis when it is available. Use when asked to scan code for vulnerabilities, run a security audit with Semgrep, find bugs, or perform static analysis. For the same scan without the approval gate, use the /static-analysis:semgrep-scan workflow.",
         "zh": "适用于使用 Semgrep 扫描代码漏洞、开展安全审计、查找缺陷或执行静态分析。支持识别语言、选择规则集，在用户明确批准扫描计划后批量执行规则并将结果合并为 SARIF；可选择完整扫描或仅报告中高置信度和影响的安全问题。有 Semgrep Pro 时支持跨文件污点分析。无需规则集审批的同类扫描另由 /static-analysis:semgrep-scan 工作流提供。"
+      }
+    ],
+    ".claude/skills/craft-anything/SKILL.md": [
+      {
+        "field": "description",
+        "original": "Investigate how shipped software works (programs, apps, packages, firmware, web bundles) with evidence-backed answers through the Craft Anything MCP tools, keeping a durable brief, plan, hypotheses, findings and handoff in the project.",
+        "zh": "通过 Craft Anything 的 MCP 工具调查已发布软件（程序、应用、软件包、固件、网页包）的工作方式，给出有证据支撑的回答，并在项目中持续维护简报、计划、假设、发现和交接记录。适用于分析可执行文件、APK、Electron 应用、固件、崩溃转储或网络抓包等已构建产物，解释其功能或指导重建。"
+      }
+    ],
+    ".agents/skills/craft-anything/SKILL.md": [
+      {
+        "field": "description",
+        "original": "Investigate how shipped software works (programs, apps, packages, firmware, web bundles) with evidence-backed answers through the Craft Anything MCP tools, keeping a durable brief, plan, hypotheses, findings and handoff in the project.",
+        "zh": "通过 Craft Anything 的 MCP 工具调查已发布软件（程序、应用、软件包、固件、网页包）的工作方式，给出有证据支撑的回答，并在项目中持续维护简报、计划、假设、发现和交接记录。适用于分析可执行文件、APK、Electron 应用、固件、崩溃转储或网络抓包等已构建产物，解释其功能或指导重建。"
+      }
+    ],
+    ".gemini/config/skills/craft-anything/SKILL.md": [
+      {
+        "field": "description",
+        "original": "Investigate how shipped software works (programs, apps, packages, firmware, web bundles) with evidence-backed answers through the Craft Anything MCP tools, keeping a durable brief, plan, hypotheses, findings and handoff in the project.",
+        "zh": "通过 Craft Anything 的 MCP 工具调查已发布软件（程序、应用、软件包、固件、网页包）的工作方式，给出有证据支撑的回答，并在项目中持续维护简报、计划、假设、发现和交接记录。适用于分析可执行文件、APK、Electron 应用、固件、崩溃转储或网络抓包等已构建产物，解释其功能或指导重建。"
+      }
+    ],
+    ".gemini/antigravity/builtin/skills/document_deliverables/SKILL.md": [
+      {
+        "field": "description",
+        "original": "Produces and verifies spreadsheets (.xlsx), documents (.docx), slide decks (.pptx), and PDFs (.pdf). Use when creating, editing, or filling .xlsx, .docx, .pptx, or .pdf files. Don't use for plain Markdown, source code, JSON/CSV/YAML data files, or interactive HTML widgets.",
+        "zh": "生成并校验电子表格（.xlsx）、文档（.docx）、幻灯片（.pptx）和 PDF（.pdf）。适用于创建、编辑或填写 .xlsx、.docx、.pptx、.pdf 文件。不用于纯 Markdown、源代码、JSON/CSV/YAML 数据文件或交互式 HTML 组件。"
+      }
+    ],
+    ".gemini/antigravity-cli/builtin/skills/document_deliverables/SKILL.md": [
+      {
+        "field": "description",
+        "original": "Produces and verifies spreadsheets (.xlsx), documents (.docx), slide decks (.pptx), and PDFs (.pdf). Use when creating, editing, or filling .xlsx, .docx, .pptx, or .pdf files. Don't use for plain Markdown, source code, JSON/CSV/YAML data files, or interactive HTML widgets.",
+        "zh": "生成并校验电子表格（.xlsx）、文档（.docx）、幻灯片（.pptx）和 PDF（.pdf）。适用于创建、编辑或填写 .xlsx、.docx、.pptx、.pdf 文件。不用于纯 Markdown、源代码、JSON/CSV/YAML 数据文件或交互式 HTML 组件。"
+      }
+    ],
+    ".gemini/antigravity/builtin/skills/native_swarm_sizing/SKILL.md": [
+      {
+        "field": "description",
+        "original": "(Preview & Quota Heavy) Run a swarm: several agents working in parallel on one task, each in its own conversation, collaborating through a shared message board. Use when the work splits into pieces that can be done at the same time, or when a second pair of eyes should check the first pair's work.",
+        "zh": "（预览功能，配额消耗较多）启动多个并行 Agent，让它们在各自独立的对话中处理同一任务，并通过共享消息板协作。适用于任务可拆分并行完成，或需要另一组视角复核结果的情况。"
+      }
+    ],
+    ".gemini/antigravity-cli/builtin/skills/native_swarm_sizing/SKILL.md": [
+      {
+        "field": "description",
+        "original": "(Preview & Quota Heavy) Run a swarm: several agents working in parallel on one task, each in its own conversation, collaborating through a shared message board. Use when the work splits into pieces that can be done at the same time, or when a second pair of eyes should check the first pair's work.",
+        "zh": "（预览功能，配额消耗较多）启动多个并行 Agent，让它们在各自独立的对话中处理同一任务，并通过共享消息板协作。适用于任务可拆分并行完成，或需要另一组视角复核结果的情况。"
+      }
+    ],
+    ".gemini/antigravity/builtin/skills/theme/SKILL.md": [
+      {
+        "field": "description",
+        "original": "Create, customize, and package UI theme plugins (color palettes, syntax highlighting, and optional Home and Chat wallpapers). Use when the user types /theme or asks to create, make, customize, change, tune, or fix a UI theme, restyle how the app looks, pick custom colors, or add a Home or Chat wallpaper. Don't use for general plugin lifecycle (use plugin) or styling standalone web apps.",
+        "zh": "创建、自定义和打包 UI 主题插件（配色方案、语法高亮，以及可选的主页和聊天壁纸）。用户输入 /theme，或要求创建、制作、自定义、更改、调整或修复 UI 主题、改变应用外观、选择自定义颜色，或添加主页/聊天壁纸时使用。不用于通用插件生命周期（请用 plugin）或独立 Web 应用的样式设计。"
+      }
+    ],
+    ".gemini/antigravity-cli/builtin/skills/theme/SKILL.md": [
+      {
+        "field": "description",
+        "original": "Create, customize, and package UI theme plugins (color palettes, syntax highlighting, and optional Home and Chat wallpapers). Use when the user types /theme or asks to create, make, customize, change, tune, or fix a UI theme, restyle how the app looks, pick custom colors, or add a Home or Chat wallpaper. Don't use for general plugin lifecycle (use plugin) or styling standalone web apps.",
+        "zh": "创建、自定义和打包 UI 主题插件（配色方案、语法高亮，以及可选的主页和聊天壁纸）。用户输入 /theme，或要求创建、制作、自定义、更改、调整或修复 UI 主题、改变应用外观、选择自定义颜色，或添加主页/聊天壁纸时使用。不用于通用插件生命周期（请用 plugin）或独立 Web 应用的样式设计。"
+      }
+    ],
+    ".agents/skills/orca-computer-use/SKILL.md": [
+      {
+        "field": "description",
+        "original": "Drives the GUI of a local app window in the background through `orca computer`, without bringing it forward or taking the user's keyboard and pointer where the platform allows: accessibility tree, clicks, typing, menus, dialogs, and screenshots in native apps and external browser windows (Chrome, Edge, Safari) or webviews. Prefer a programmatic path (shell, filesystem, git, HTTP, existing CLIs) whenever it can complete the task. Use only when an app window needs GUI control those cannot reach. Do not use for Orca's embedded browser (`orca-cli`).",
+        "zh": "通过 `orca computer` 在后台驱动本地应用窗口的图形界面，在平台允许的范围内不将窗口切到前台、也不抢占用户的键盘和鼠标：可读取无障碍树、点击、输入、操作菜单和对话框，并对原生应用、外部浏览器窗口（Chrome、Edge、Safari）或 webview 截图。只要能用程序化方式（shell、文件系统、git、HTTP、现有 CLI）完成任务就优先用程序化方式；仅当应用窗口需要这些方式无法触及的 GUI 控制时使用。不用于 Orca 内置浏览器（`orca-cli`）。"
+      }
+    ],
+    ".agents/skills/orchestration/SKILL.md": [
+      {
+        "field": "description",
+        "original": "Run work in separate Orca worker agents and get their results back. Use when the user invokes /orchestration, asks for Orca workers or supervision (monitor, task DAGs, ask/reply, decision gates), or asks to split, parallelize or fan out code changes across agents, worktrees or branches; use Orca workers for those. Also use when the work needs a different agent (such as Codex from Claude) or its own Orca workspace: \"Have Codex (or Claude) review this and report back\" means an Orca worker of that agent. Also use when you are a dispatched worker (a prompt with Task and Dispatch IDs: ask, worker_done). Unless the user asks for Orca workers or a named agent, searches, reads and research in your workspace stay with your own subagents, even in parallel. Use `orca-cli` to hand work off with nothing expected back (\"hand off\", \"handover\", \"give this to another agent\", \"another worktree\"), and for terminal control, shell commands, worktree management, and reading or waiting on terminals.",
+        "zh": "在独立的 Orca worker 代理中运行工作并取回结果。用户调用 /orchestration、要求使用 Orca worker 或监督（monitor、任务 DAG、ask/reply、决策门），或要求把代码改动拆分、并行、分发到多个代理、工作树或分支时使用；这类情况用 Orca worker。需要换一个代理（如从 Claude 切到 Codex）或需要独立的 Orca 工作区时也用：“让 Codex（或 Claude）审查并回报”即指使用该代理的 Orca worker。作为被派发的 worker 时也使用（提示中带有 Task 和 Dispatch ID：ask、worker_done）。除非用户要求 Orca worker 或点名代理，工作区内的搜索、阅读和调研仍使用你自己的子代理（即使并行）。用 `orca-cli` 交付工作（“hand off”“handover”“交给另一个代理”“另一个工作区”），以及进行终端控制、shell 命令、工作树管理和读取/等待终端时也使用。"
       }
     ],
     ".gemini/config/plugins/agy-fast/plugin.json": [
@@ -1304,6 +1455,41 @@
         "field": "interface.shortDescription",
         "original": "Planning, TDD, and debugging",
         "zh": "规划、测试驱动开发与调试"
+      }
+    ],
+    ".gemini/antigravity/builtin/plugins/swarm/plugin.json": [
+      {
+        "field": "description",
+        "original": "Unlock the power of agent swarms.",
+        "zh": "解锁多代理并行协作（Swarm）的能力。"
+      }
+    ],
+    ".gemini/antigravity-cli/builtin/plugins/swarm/plugin.json": [
+      {
+        "field": "description",
+        "original": "Unlock the power of agent swarms.",
+        "zh": "解锁多代理并行协作（Swarm）的能力。"
+      }
+    ],
+    ".gemini/antigravity/builtin/plugins/swarm/sidecars/swarm_board/sidecar.json": [
+      {
+        "field": "description",
+        "original": "Live view of the native swarm board, roster and @mention graph for the current conversation's swarm.",
+        "zh": "实时查看当前对话 Swarm 的共享任务板、成员名册和 @ 提及关系图。"
+      }
+    ],
+    ".gemini/antigravity-cli/builtin/plugins/swarm/sidecars/swarm_board/sidecar.json": [
+      {
+        "field": "description",
+        "original": "Live view of the native swarm board, roster and @mention graph for the current conversation's swarm.",
+        "zh": "实时查看当前对话 Swarm 的共享任务板、成员名册和 @ 提及关系图。"
+      }
+    ],
+    ".gemini/config/plugins/obsidian-prism/sidecars/daemon/sidecar.json": [
+      {
+        "field": "description",
+        "original": "Zero-ASAR live optical UI injection, reload persistence, Git sync bridge, and on-demand telemetry for Obsidian Prism.",
+        "zh": "Obsidian Prism 的零 ASAR 实时光学界面注入、重载持久化、Git 同步桥接和按需遥测。"
       }
     ],
     ".gemini/config/plugins/ecc/hooks/hooks.metadata.json": [
@@ -2848,13 +3034,6 @@
         "field": "description",
         "original": "Adjust your own Codex settings to match the task. Use when the user asks for a settings change or their goals for depth, speed, cost, or parallel work may call for one.",
         "zh": "根据任务调整 Codex 自身设置。当用户要求更改设置，或任务对推理深度、速度、成本或并行工作的目标可能需要调整时使用。"
-      }
-    ],
-    ".gemini/antigravity/builtin/skills/native_swarm_sizing/SKILL.md": [
-      {
-        "field": "description",
-        "original": "(Preview & Quota Heavy) Run a swarm: several agents working in parallel on one task, each in its own conversation, collaborating through a shared message board. Use when the work splits into pieces that can be done at the same time, or when a second pair of eyes should check the first pair's work.",
-        "zh": "（预览功能，配额消耗较多）启动多个并行 Agent，让它们在各自独立的对话中处理同一任务，并通过共享消息板协作。适用于任务可拆分并行完成，或需要另一组视角复核结果的情况。"
       }
     ],
     ".claude/skills/grill-me/SKILL.md": [
@@ -6347,6 +6526,7 @@
     "codegraph": "查询代码符号、调用关系和影响范围，帮助理解已建立索引的代码库。",
     "magpie-memory": "本机持久记忆服务，用于跨会话查询、读取和保存用户偏好与项目背景。",
     "agy-fast": "快速代码工具，支持批量搜索、多处编辑、按符号读取和并发检查。",
+    "craft-anything": "分析已发布的程序、应用、固件和网页包等，用证据支撑结论并指导重建；由 Craft Anything 提供。",
     "chrome-devtools": "通过 Chrome DevTools 检查网页、控制台和网络状态。"
   }
 }
